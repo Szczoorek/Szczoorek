@@ -1,0 +1,62 @@
+name: otclient-godot
+
+on:
+  push:
+    paths: ["otclient_godot/**", ".github/workflows/otclient-godot.yml"]
+  pull_request:
+    paths: ["otclient_godot/**", ".github/workflows/otclient-godot.yml"]
+
+env:
+  GODOT_VERSION: "4.7-stable"
+  GODOT_SHA256: "0b1a6c54c2c619c12e169fe9241edda4b81080b519451cec2984bf0d2c6cb73c"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: otclient_godot
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        working-directory: .
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          zip="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL -o "$zip" "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${zip}"
+          echo "${GODOT_SHA256}  ${zip}" | sha256sum -c -
+          unzip -q "$zip" && rm "$zip"
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Generate test data
+        run: |
+          python3 tests/gen_vectors.py
+          python3 tools/make_test_assets.py tests/fixture_assets
+          python3 tools/convert_sprites.py tests/fixture_assets
+
+      - name: Import project
+        run: ~/godot/godot --headless --import
+
+      - name: Compile check
+        run: |
+          ~/godot/godot --headless -s tests/compile_all.gd | tee compile.log
+          ! grep -q BROKEN compile.log
+
+      - name: Unit tests
+        run: ~/godot/godot --headless -s tests/run_tests.gd
+
+      - name: End-to-end test against mock server
+        run: |
+          python3 tools/mock_server.py &
+          sleep 1
+          timeout 120 ~/godot/godot --headless res://tests/e2e.tscn
