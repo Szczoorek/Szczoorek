@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gravewood Hunt</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23ff8a3c' d='M16 2 4 18h6l-6 9h9v3h6v-3h9l-6-9h6z'/></svg>">
+<link rel="stylesheet" href="/css/base.css"><link rel="stylesheet" href="/css/tv.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="over2d"></canvas>
+<div id="ui">
+  <section id="lobby" hidden>
+    <div><h1>Gravewood <em>Hunt</em></h1><p class="lead">One screen, every phone a controller. Hunt the woods together, wave after wave.</p></div>
+    <aside id="join"><img id="qr" alt="QR code to join"><p>Scan to join, or open<br><span class="url" id="url"></span></p><p class="code" id="code"></p><p class="bad" id="joinBad" hidden></p></aside>
+    <div id="party"></div>
+  </section>
+  <section id="play" hidden>
+    <div id="mapbox"><canvas id="map" width="270" height="270"></canvas></div>
+    <div id="top"><h2 id="wave"></h2><p id="goal"></p><div id="boss" hidden><h3></h3><div><i class="lag"></i><i class="v"></i></div></div></div>
+    <div id="cards"></div>
+  </section>
+  <section id="results" hidden></section>
+  <div id="ban"><h2></h2><p></p></div><div id="toasts"></div><div id="kb" hidden></div><p id="lost" hidden>Connection lost. Reconnecting…</p>
+  <button id="sound">Click or press any key for sound</button>
+  <p id="keys"><b>Enter</b> play on keyboard &nbsp; <b>F</b> fullscreen &nbsp; <b>M</b> mute &nbsp; <b>G</b> graphics: <span id="gq"></span></p>
+</div>
+<div id="load"><h1>Gravewood <em>Hunt</em></h1><div id="bar"><i></i></div><div id="loadmsg">Gathering the hunters</div></div>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

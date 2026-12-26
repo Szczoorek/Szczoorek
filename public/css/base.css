@@ -1,0 +1,13 @@
+@font-face { font-family: Gotisch; font-weight: 700; src: url(/fonts/grenze-gotisch-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+@font-face { font-family: Gotisch; font-weight: 700; src: url(/fonts/grenze-gotisch-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: Alegreya; font-weight: 500; src: url(/fonts/alegreya-sans-latin-ext-500-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+@font-face { font-family: Alegreya; font-weight: 500; src: url(/fonts/alegreya-sans-latin-500-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: Alegreya; font-weight: 800; src: url(/fonts/alegreya-sans-latin-ext-800-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+@font-face { font-family: Alegreya; font-weight: 800; src: url(/fonts/alegreya-sans-latin-800-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+:root { --ink: #17110f; --bone: #fbeed6; --dim: #c9b797; --ember: #ff8a3c; --blood: #e2392f; --gold: #ffcf4d; --moss: #7fd38a; --panel: rgba(24, 16, 16, .78); --line: rgba(251, 226, 184, .2); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0d0909; color: var(--bone); font: 500 1rem/1.3 Alegreya, 'Trebuchet MS', sans-serif; overflow: hidden; font-variant-numeric: lining-nums; }
+h1, h2, h3, .got { font-family: Gotisch, Georgia, serif; font-weight: 700; margin: 0; line-height: 1; }
+b, strong { font-weight: 800; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; }
+[hidden] { display: none !important; }

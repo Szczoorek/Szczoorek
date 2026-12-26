@@ -1,0 +1,19 @@
+// Renders hero portraits and weapon icons from the game's own models into public/img.
+// Needs Playwright with Chromium. Usage: node tools/render-icons.mjs
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { createServer } from '../server.js';
+let pw; try { pw = createRequire('/opt/')('playwright'); } catch { pw = createRequire(import.meta.url)('playwright'); }
+const s = createServer(); await new Promise((r) => s.listen(0, r)); const url = `http://localhost:${s.address().port}`;
+const b = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', (e) => { console.error(e); process.exit(1); });
+const page = `<!doctype html><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script><script type="module">
+import * as THREE from 'three'; import { loadAssets, Rig, weaponMesh } from '/js/assets.js'; import { MODEL } from '/js/game.js'; import { WEAPONS } from '/js/data.js';
+await loadAssets(); const N = 320, r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(N * 2, N * 2, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.35;
+const out = {}, shot = (o, cam, lit = 1) => { const s = new THREE.Scene(); s.add(new THREE.HemisphereLight('#cfd6ff', '#6a4632', 2.2 * lit)); const k = new THREE.DirectionalLight('#ffe2bd', 3.6 * lit); k.position.set(2, 3, 4); const q = new THREE.DirectionalLight('#7fa8ff', 3); q.position.set(-3, 2, -3); s.add(k, q, o); r.setClearColor(0, 0); r.render(s, cam); const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(r.domElement, 0, 0, N, N); return c.toDataURL('image/webp', 0.9); };
+for (const [h, items, clip] of [['knight', [{ model: 'sword_1handed', hand: 'r' }, { model: 'shield_badge_color', hand: 'l' }], 'Idle'], ['barbarian', [{ model: 'axe_2handed', hand: 'r' }], '2H_Melee_Idle'], ['mage', [{ model: 'staff', hand: 'r' }], 'Idle'], ['rogue', [{ model: 'dagger', hand: 'r' }, { model: 'dagger', hand: 'l' }], 'Unarmed_Idle'], ['ranger', [{ model: 'crossbow_2handed', hand: 'r' }], '2H_Ranged_Aiming']]) { const g = new Rig(h, 'hero'); g.hold(items); g.play(clip); g.update(0.3); g.root.rotation.y = 0.35; g.u.uRim.value.set('#ffd2a0').multiplyScalar(0.5); const c = new THREE.PerspectiveCamera(24, 1, 0.1, 50); c.position.set(0, 1.95, 6.6); c.lookAt(0, 1.42, 0); out['hero-' + h] = shot(g.root, c); }
+for (const id of Object.keys(WEAPONS)) { const m = weaponMesh(MODEL[id]), g = new THREE.Group(), w = new THREE.Group(); g.add(w); w.add(m); m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, c0 = bb.getCenter(new THREE.Vector3()), z = bb.getSize(new THREE.Vector3()), bow = /rossbow/.test(MODEL[id]); m.position.copy(c0).negate(); if (bow) w.rotation.set(0.75, 0.6, 0, 'XYZ'); else if (id === 'tome') w.rotation.set(0.1, 0.4, 0); else w.rotation.set(0, id === 'bombs' ? 0.4 : 0.35, 0); if (!bow && id !== 'tome' && id !== 'bombs') g.rotation.z = -0.7; const L = Math.max(z.x, z.y, z.z) * 0.56, c = new THREE.OrthographicCamera(-L, L, L, -L, -20, 20); m.material.userData.u.uRim.value.set('#fff').multiplyScalar(0.25); out['wpn-' + id] = shot(g, c, 0.42); }
+window.OUT = out;
+</script>`;
+await p.route('**/icons.html', (r) => r.fulfill({ body: page, contentType: 'text/html' })); await p.goto(url + '/icons.html'); await p.waitForFunction('window.OUT', null, { timeout: 45000 });
+for (const [k, v] of Object.entries(await p.evaluate('window.OUT'))) fs.writeFileSync(new URL(`../public/img/${k}.webp`, import.meta.url), Buffer.from(v.split(',')[1], 'base64'));
+console.log('wrote', fs.readdirSync(new URL('../public/img', import.meta.url)).length, 'images'); await b.close(); process.exit(0);

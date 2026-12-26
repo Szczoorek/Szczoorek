@@ -1,0 +1,25 @@
+{
+  "name": "gravewood-hunt",
+  "version": "1.0.0",
+  "description": "Couch co-op monster hunting: the TV is the screen, phones are the controllers.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "assets": "node tools/build-assets.mjs"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "three": "0.170.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1"
+  }
+}
