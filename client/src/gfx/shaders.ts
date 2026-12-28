@@ -39,15 +39,18 @@ export function propMaterial(opts: { reveal?: boolean; fade?: { value: number } 
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${PARS}attribute vec4 aux; varying vec3 vWp; varying float vGlow;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        mat4 im = modelMatrix;
+        mat4 toWorld = modelMatrix;
         #ifdef USE_BATCHING
-          im = modelMatrix * batchingMatrix;
+          toWorld = modelMatrix * batchingMatrix;
         #endif
-        vec3 wp0 = (im * vec4(transformed, 1.0)).xyz;
+        #ifdef USE_INSTANCING
+          toWorld = modelMatrix * instanceMatrix;
+        #endif
+        vec3 wp0 = (toWorld * vec4(transformed, 1.0)).xyz;
         if (aux.x > 0.0) {
-          float ph = im[3].x * 0.7 + im[3].z * 0.9;
+          float ph = toWorld[3].x * 0.7 + toWorld[3].z * 0.9;
           vec3 w = vec3(sin(uTime * 1.3 + ph + wp0.y * 0.6), sin(uTime * 2.7 + ph * 2.0 + wp0.x) * 0.25, cos(uTime * 1.1 + ph + wp0.y * 0.5) * 0.7) * aux.x * 0.05;
-          transformed += w * mat3(im) / dot(im[0], im[0]);
+          transformed += w * mat3(toWorld) / dot(toWorld[0], toWorld[0]);
           wp0 += w;
         }
         vWp = wp0; vGlow = aux.y;`);

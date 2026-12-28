@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CHUNK, HEIGHT_UNIT } from '../../../shared/grid.ts';
 import type { ChunkData, RoofData } from '../../../shared/messages.ts';
 import { ckey, type ClientWorld, type ObjectDef } from '../world.ts';
+import { ExternalProps, isFile } from './external.ts';
 import { hash, Mesher, mix, shade } from './kit.ts';
 import { MODELS, WALL_H } from './models.ts';
 import { propMaterial } from './shaders.ts';
@@ -16,6 +17,7 @@ const LIGHT_AT: Record<string, [number, number]> = { lamp_post: [1.9, 0.36], tor
 export class PropView {
   group = new THREE.Group();
   lights = new Map<number, LightSource[]>();
+  private files = new ExternalProps(this.group);
   private world: ClientWorld;
   private batch: THREE.BatchedMesh;
   private geometries = new Map<string, number>();
@@ -66,6 +68,12 @@ export class PropView {
       const id = c.objects[i];
       if (!id) continue;
       const d = w.objects[id], model = MODELS[d.model] ?? MODELS.crate, x = c.cx * CHUNK + (i & 31), y = c.cy * CHUNK + (i >> 5), r = hash(x, y);
+      if (isFile(d.model)) {
+        const h = w.heightAt(x + 0.5, y + 0.5), turned = d.solid || d.use ? Math.round(r * 4) * Math.PI / 2 : r * Math.PI * 2;
+        this.files.add(k, d.model, M.compose(P.set(x + 0.5, h, y + 0.5), Q.setFromAxisAngle(up, d.use ? 0 : turned), S.setScalar(d.scale)), d.height);
+        if (d.light) lights.push({ x: x + 0.5, y: h + (d.height || 1) * 0.8, z: y + 0.5, color: new THREE.Color(d.color), radius: d.light, flicker: 1 });
+        continue;
+      }
       let mask = 0, rot = 0;
       if (model.joins) for (const [dx, dy, b] of BITS) if (this.joined(w.objectAt(x + dx, y + dy), model.joins)) mask |= b;
       if (model.turn === 'any') rot = r * Math.PI * 2;
@@ -86,7 +94,7 @@ export class PropView {
     this.placed.set(k, ids);
     this.lights.set(k, lights);
   }
-  private empty(k: number) { for (const i of this.placed.get(k) ?? []) this.batch.deleteInstance(i); this.placed.delete(k); this.lights.delete(k); }
+  private empty(k: number) { this.files.clear(k); for (const i of this.placed.get(k) ?? []) this.batch.deleteInstance(i); this.placed.delete(k); this.lights.delete(k); }
 
   // --- roofs ----------------------------------------------------------------------------------------------
   private addRoofs(c: ChunkData) {
@@ -106,6 +114,7 @@ export class PropView {
 
   /** `x, y`: tile of the player. The roof above them opens up. */
   update(x: number, y: number, dt: number) {
+    this.files.update();
     let budget = 2;
     for (const k of this.dirty) { this.dirty.delete(k); const c = this.world.chunks.get(k); if (c) this.fill(c); if (!--budget) break; }
     for (const list of this.roofs.values()) for (const f of list) {

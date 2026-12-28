@@ -40,14 +40,15 @@ export class Diorama {
     this.spin += dt;
     this.hero.targetYaw = Math.PI / 4 + Math.sin(this.spin * 0.35) * 0.5;
     this.hero.update(dt, 0);
-    s.focus.lerp(new THREE.Vector3(p.x, p.y + 0.25, p.z), 0.2);
-    if (s.focus.distanceTo(p) > 5) s.focus.copy(p);
-    s.zoomGoal = innerWidth < innerHeight ? 13 : 11;
+    // On tall screens the form covers the lower half, so the hero stands in the upper one.
+    const off = innerWidth < innerHeight ? 1.75 : 0, to = new THREE.Vector3(p.x + off, p.y + 0.25, p.z + off);
+    if (s.focus.distanceTo(to) > 5) s.focus.copy(to); else s.focus.lerp(to, 0.2);
+    s.zoomGoal = innerWidth < innerHeight ? 12 : 9.5;
     g.creatures.render([this.hero]);
     g.props.update(0, 0, dt);
     const day = 18.7 / 24;
     s.update(dt, day, false);
     g.terrain.update(s.focus);
-    g.fx.update(dt, new THREE.Vector3(p.x, p.y + 0.8, p.z), g.props.lights.values(), Math.max(0.6, s.night), 0);
+    g.fx.update(dt, new THREE.Vector3(p.x, p.y + 0.8, p.z), g.props.lights.values(), 0.34, 0);
   }
 }

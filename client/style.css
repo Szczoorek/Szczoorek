@@ -68,7 +68,7 @@ h2 { font-size: 20px; } h3 { font-size: 16px; color: #dcc68e; margin: 12px 0 6px
 .corner { position: absolute; right: 12px; top: 12px; display: grid; justify-items: end; gap: 8px; }
 .dial { position: relative; } .mini { width: 156px; height: 156px; border-radius: 50%; border: 2px solid var(--line); box-shadow: 0 0 0 3px var(--ink), 0 4px 18px rgba(0, 0, 0, .5); display: block; cursor: pointer; }
 .clock { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); background: var(--ink); border: 1px solid var(--line); border-radius: 9px; padding: 0 9px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.menu { display: flex; gap: 3px; } .menu button { padding: 3px 8px; font-size: 14px; background: var(--panel); }
+.menu { display: flex; gap: 3px; margin-top: 6px; } .menu button { padding: 3px 8px; font-size: 14px; background: var(--panel); }
 .tracker { display: grid; gap: 6px; max-width: 200px; text-align: right; font-size: 14px; text-shadow: 0 1px 3px #000, 0 0 4px #000; } .tracker b, .tracker span { display: block; } .tracker b { color: #f0d48a; } .tracker .ok span { color: var(--good); }
 .busy .tracker { display: none; }
 
@@ -89,8 +89,8 @@ h2 { font-size: 20px; } h3 { font-size: 16px; color: #dcc68e; margin: 12px 0 6px
 .win .x { border: 0; background: none; font-size: 22px; line-height: 1; padding: 0 8px; } .win .body { padding: 12px; overflow: auto; }
 .w-bag { right: 12px; bottom: 14px; width: 262px; }
 .w-skills, .w-spells, .w-quests, .w-settings { right: 286px; top: 12px; width: 320px; }
-.w-container { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 262px; }
-.w-dialog { left: 50%; bottom: 96px; transform: translateX(-50%); width: 440px; max-width: calc(100vw - 24px); }
+.w-container { left: 50%; top: 50%; transform: translate(-135%, -50%); width: 262px; }
+.w-dialog { left: 50%; bottom: 96px; transform: translateX(-112%); width: 390px; max-width: calc(100vw - 24px); }
 .w-map { inset: 60px 12%; } .w-map .body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0; } .w-map canvas { flex: 1; width: 100%; min-height: 0; touch-action: none; cursor: grab; }
 .grid { display: grid; grid-template-columns: repeat(5, var(--slot)); gap: 4px; }
 .paper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; justify-items: center; margin-bottom: 8px; }
@@ -114,15 +114,15 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 1
 .log .npc { color: #f0dca0; } .log .system { color: #b9c9a6; } .log .global { color: #9fd0ff; } .log .private { color: #e2b0ff; } .log .yell { color: #ffc08a; }
 .chat input { background: rgba(15, 19, 14, .7); padding: 5px 9px; }
 
-@media (max-width: 1180px) { .chat { bottom: 88px; } .w-skills, .w-spells, .w-quests, .w-settings { right: 12px; z-index: 2; } }
+@media (max-width: 1180px) { .w-dialog { transform: translateX(-50%); } .chat { bottom: 88px; } .w-skills, .w-spells, .w-quests, .w-settings { right: 12px; z-index: 2; } }
 @media (max-width: 720px) {
   :root { --slot: 40px; }
   .hotbar { gap: 2px; padding: 3px; bottom: max(8px, env(safe-area-inset-bottom)); } .hotbar .slot { width: calc((100vw - 44px) / 10); height: 46px; } .hotbar .slot img { object-fit: cover; }
   .me { width: 172px; padding: 6px 8px; gap: 3px; } .bar { height: 14px; line-height: 14px; font-size: 12px; } .conds { top: 96px; max-width: 172px; }
   .mini { width: 104px; height: 104px; } .menu { flex-direction: column; } .menu button { padding: 6px 10px; } .target { top: 124px; width: 180px; }
   .chat { bottom: 66px; width: calc(100vw - 24px); } .log { max-height: 84px; } .notes { bottom: 180px; }
-  .win { z-index: 3; } .w-bag { bottom: 66px; width: 240px; } .w-container { top: 34%; width: 240px; } .w-dialog { bottom: 66px; } .w-map { inset: 12px; } .tracker { display: none; }
-  .lobby { justify-content: flex-end; padding: 16px; } .brand h1 { font-size: 44px; } .card { width: 100%; max-height: 62vh; }
+  .win { z-index: 3; } .w-bag { bottom: 66px; width: 240px; } .w-container { top: 34%; width: 240px; transform: translate(-50%, -50%); } .w-dialog { bottom: 66px; } .w-map { inset: 12px; } .tracker { display: none; }
+  .lobby { justify-content: space-between; padding: 16px; } .brand h1 { font-size: 44px; } .card { width: 100%; max-height: 64vh; }
 }
 @media (max-height: 640px) { .w-bag { max-height: calc(100vh - 28px); } .lobby { gap: 10px; } .brand h1 { font-size: 38px; } }
 @media (prefers-reduced-motion: reduce) { .zone.on, .big.on { animation-timing-function: step-end; } }

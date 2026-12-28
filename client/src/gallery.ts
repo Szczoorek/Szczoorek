@@ -39,7 +39,7 @@ if (set === 'bodies') {
   keys.forEach((k, i) => {
     let g: THREE.BufferGeometry;
     if (set === 'items') g = gearMesher(k, { c: 0xb8402f }, { c: 0xc9a24a }).build();
-    else { const m = new Mesher(); MODELS[k].build(m, { d: { model: k, color: 0x8a7a63, color2: 0x5b4a38, scale: 1, light: 0 } as any, seed: 0.3, mask: 1 }); g = m.build(); }
+    else { const m = new Mesher(); MODELS[k].build(m, { d: { model: k, color: 0x8a7a63, color2: 0x5b4a38, scale: 1, height: 0, light: 0 } as any, seed: 0.3, mask: 1 }); g = m.build(); }
     const mesh = new THREE.Mesh(g, mat), u = (i % n) - (n - 1) / 2, v = Math.floor(i / n) - (n - 1) / 2;
     mesh.position.set((u + v) * gap * 0.72, set === 'items' ? 0.5 : 0, (v - u) * gap * 0.72); mesh.castShadow = mesh.receiveShadow = true;
     if (set === 'items') { const w = GEAR_VIEW[k]; mesh.rotation.set(0, Math.PI / 4, w?.r ?? 0, 'YXZ'); }

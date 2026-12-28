@@ -12,10 +12,12 @@ export interface RawPack {
   npcs: Record<string, unknown>;
   prefabs: Record<string, unknown>;
   scripts: { name: string; run: (api: any) => void }[];
+  /** File names of the .glb models that come with the pack. */
+  models?: string[];
 }
 
 export interface GroundDef { id: number; key: string; walkable: boolean; speed: number; texture: string; color: number; map: number; hard: boolean; grass: number; water: boolean; }
-export interface ObjectDef { id: number; key: string; name: string; solid: boolean; sight: boolean; model: string; color: number; color2: number; scale: number; light: number; use: boolean; map: number; }
+export interface ObjectDef { id: number; key: string; name: string; solid: boolean; sight: boolean; model: string; color: number; color2: number; scale: number; /** Wanted height in metres for .glb models, 0 = as made. */ height: number; light: number; use: boolean; map: number; }
 export interface ItemDef {
   id: number; key: string; name: string; description: string; kind: string; model: string; color: number; color2: number;
   weight: number; value: number; stack: boolean; pickup: boolean;
@@ -32,7 +34,7 @@ export interface ConditionSpec { type: 'burn' | 'poison' | 'freeze' | 'slow' | '
 export interface AreaSpec { shape: 'single' | 'circle' | 'beam' | 'wave'; size: number; }
 export interface AttackDef { kind: 'melee' | 'ranged' | 'heal'; every: number; chance: number; range: number; damage: [number, number]; element: Element; projectile: Projectile | ''; effect: Effect; area: AreaSpec; condition: ConditionSpec | null; }
 export interface LootDef { item: string; chance: number; count: [number, number]; }
-export interface Look { model: string; scale: number; colors: number[]; outfit: Outfit | null; wear: { hand: string; offhand: string; head: string; body: string }; }
+export interface Look { model: string; scale: number; height: number; colors: number[]; outfit: Outfit | null; wear: { hand: string; offhand: string; head: string; body: string }; }
 export interface MonsterDef {
   id: number; key: string; name: string; article: string; look: Look; health: number; exp: number; speed: number; armor: number; defense: number;
   hostile: boolean; aggro: number; keepDistance: number; fleeBelow: number; leash: number; boss: boolean;
@@ -119,6 +121,11 @@ export class Content {
     const ref = (table: Table<any>, what: string, key: string, path: string) => {
       if (key && !table.get(key)) issues.add(path, `unknown ${what} "${key}"${suggest(key, table.map.keys())}`);
     };
+    const models = this.raw.models ?? [];
+    const file = (m: string, path: string) => { if (/\.glb$/i.test(m) && !models.includes(m)) issues.add(path, `no file data/models/${m}${suggest(m, models)}`); };
+    for (const o of this.objects.list) file(o.model, `objects.${o.key}.model`);
+    for (const i of this.items.list) if (/\.glb$/i.test(i.model)) issues.add(`items.${i.key}.model`, '.glb models work for objects, monsters and NPCs, not for items');
+    for (const m of [...this.monsters.list, ...this.npcs.list]) file(m.look.model, `${m.key}.look.model`);
     const look = (l: Look, path: string) => Object.entries(l.wear).forEach(([k, v]) => ref(this.items, 'item', v, `${path}.look.wear.${k}`));
     if (!this.grounds.list.length) issues.add('grounds', 'at least one ground is required');
     if (this.grounds.list.length > 255) issues.add('grounds', 'at most 255 grounds are supported');
@@ -172,7 +179,7 @@ export class Content {
       grounds: this.grounds.list,
       objects: this.objects.list,
       items: this.items.list,
-      monsters: this.monsters.list.map(m => ({ key: m.key, name: m.name, look: m.look, boss: m.boss })),
+      monsters: this.monsters.list.map(m => ({ key: m.key, name: m.name, look: m.look, boss: m.boss, hostile: m.hostile })),
       npcs: this.npcs.list.map(n => ({ key: n.key, name: n.name, title: n.title, look: n.look })),
       spells: this.spells.list.map(s => ({ id: s.id, key: s.key, name: s.name, words: s.words, icon: s.icon, mana: s.mana, level: s.level, vocations: s.vocations, cooldown: s.cooldown, target: s.target, range: s.range, element: s.element, description: s.description, itemOnly: s.itemOnly })),
       vocations: this.vocations.list.map(v => ({ key: v.key, name: v.name, description: v.description, outfit: v.outfit, equip: v.start.equip })),
@@ -221,7 +228,7 @@ function readGround(key: string, n: Node): GroundDef {
 
 function readObject(key: string, n: Node): ObjectDef {
   const solid = n.bool('solid', true);
-  const o: ObjectDef = { id: 0, key, name: n.str('name', key.replaceAll('_', ' ')), solid, sight: n.bool('blocksSight', false), model: n.str('model', key), color: n.color('color', '#8a7a63'), color2: n.color('color2', '#5b4a38'), scale: n.num('scale', 1, 0.1, 10), light: n.num('light', 0, 0, 20), use: n.bool('usable'), map: n.color('map', '#000000') };
+  const o: ObjectDef = { id: 0, key, name: n.str('name', key.replaceAll('_', ' ')), solid, sight: n.bool('blocksSight', false), model: n.str('model', key), color: n.color('color', '#8a7a63'), color2: n.color('color2', '#5b4a38'), scale: n.num('scale', 1, 0.1, 10), height: n.num('height', 0, 0, 40), light: n.num('light', 0, 0, 20), use: n.bool('usable'), map: n.color('map', '#000000') };
   n.done();
   return o;
 }
@@ -273,7 +280,7 @@ function readLook(n: Node): Look {
   const wear = { hand: w.str('hand', ''), offhand: w.str('offhand', ''), head: w.str('head', ''), body: w.str('body', '') };
   w.done();
   const colors = n.strings('colors').map(c => { if (!/^#[0-9a-f]{6}$/i.test(c)) n.bad('colors', `"${c}" is not a colour`); return parseInt(c.slice(1), 16) || 0; });
-  const look: Look = { model, scale: n.num('scale', 1, 0.2, 6), colors, outfit: n.has('outfit') || model === 'human' ? readOutfit(n.node('outfit')) : null, wear };
+  const look: Look = { model, scale: n.num('scale', 1, 0.2, 6), height: n.num('height', 0, 0, 20), colors, outfit: n.has('outfit') || model === 'human' ? readOutfit(n.node('outfit')) : null, wear };
   n.any('outfit');
   n.done();
   return look;

@@ -6,9 +6,10 @@ import * as THREE from 'three';
 import type { Outfit, Worn } from '../../../shared/protocol.ts';
 import { bit, BODIES, MAX_BONES, Pose, SLOT, type Body, type Motion } from './bodies.ts';
 import { GEAR } from './gear.ts';
+import { isFile, ExternalCreatures } from './external.ts';
 import { NOISE, U } from './shaders.ts';
 
-export interface LookDef { model: string; scale: number; colors: number[]; outfit: Outfit | null; wear: { hand: string; offhand: string; head: string; body: string }; }
+export interface LookDef { model: string; scale: number; height: number; colors: number[]; outfit: Outfit | null; wear: { hand: string; offhand: string; head: string; body: string }; }
 export interface ItemLook { key: string; model: string; color: number; color2: number; slot: string; weapon: string; }
 
 const TINTS = 14, WIDTH = MAX_BONES * 3 + TINTS + 2, META = MAX_BONES * 3 + TINTS;
@@ -16,6 +17,8 @@ const TINTS = 14, WIDTH = MAX_BONES * 3 + TINTS + 2, META = MAX_BONES * 3 + TINT
 /** One visible creature or corpse. */
 export class Actor {
   body: Body; model: string;
+  /** Set for creatures drawn from a .glb file. */
+  file = ''; tall = 0; external: THREE.Object3D | null = null;
   scale = 1;
   pos = new THREE.Vector3();
   yaw = 0; targetYaw = 0;
@@ -25,7 +28,10 @@ export class Actor {
   flash = 0; glow = 0; opacity = 1;
   actTime = 0; actLength = 0.5;
   private moving = 0;
-  constructor(model: string) { this.model = BODIES[model] ? model : 'human'; this.body = BODIES[this.model]; this.tint.fill(1); }
+  constructor(model: string, height = 0) {
+    this.model = BODIES[model] ? model : 'human'; this.body = BODIES[this.model]; this.tint.fill(1);
+    if (isFile(model)) { this.file = model; this.tall = height || 1.8; this.body = { ...this.body, height: this.tall, radius: Math.max(0.4, this.tall * 0.24) }; }
+  }
 
   setTint(slot: number, hex: number) { const c = new THREE.Color(hex); this.tint.set([c.r, c.g, c.b, 1], slot * 4); }
   private wear(name: string, item: ItemLook | undefined, slotA: number, slotB: number) {
@@ -160,12 +166,13 @@ function solve(a: Actor, p: Pose, out: THREE.Matrix4[]) {
 export class CreatureView {
   group = new THREE.Group();
   private batches = new Map<string, Batch>();
+  private external = new ExternalCreatures(this.group);
   private pose = new Pose();
   private mats = Array.from({ length: MAX_BONES }, () => new THREE.Matrix4());
 
-  render(actors: Iterable<Actor>) {
-    const by = new Map<string, Actor[]>();
-    for (const a of actors) { const l = by.get(a.model); if (l) l.push(a); else by.set(a.model, [a]); }
+  render(actors: Iterable<Actor>, dt = 0.016) {
+    const by = new Map<string, Actor[]>(), files: Actor[] = [];
+    for (const a of actors) { if (a.file) { files.push(a); continue; } const l = by.get(a.model); if (l) l.push(a); else by.set(a.model, [a]); }
     for (const [k, list] of by) {
       let b = this.batches.get(k);
       if (!b) { this.batches.set(k, (b = new Batch(BODIES[k]))); this.group.add(b.mesh); }
@@ -173,6 +180,7 @@ export class CreatureView {
       for (const a of list) b.write(a, this.pose, this.mats);
       b.end();
     }
+    this.external.render(files, dt);
     for (const [k, b] of this.batches) if (!by.has(k)) { b.begin(0); b.end(); }
   }
 }

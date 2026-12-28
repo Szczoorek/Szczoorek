@@ -147,7 +147,7 @@ export class Effects {
 
     // The strongest nearby lights get the pooled point lights.
     const want: { x: number; y: number; z: number; c: THREE.Color; i: number; r: number; w: number }[] = [];
-    if (torch > 0) want.push({ x: focus.x, y: focus.y + 0.7, z: focus.z, c: new THREE.Color(0xffc890), i: torch * 7, r: 9, w: 1e9 });
+    if (torch > 0) want.push({ x: focus.x, y: focus.y + 1.5, z: focus.z, c: new THREE.Color(0xffc890), i: torch * 17, r: 14, w: 1e9 });
     this.flashes = this.flashes.filter(f => (f.life -= dt) > 0);
     for (const f of this.flashes) want.push({ x: f.at.x, y: f.at.y, z: f.at.z, c: f.color, i: 26 * (f.life / f.max), r: f.radius, w: 500 - f.at.distanceTo(focus) });
     for (const s of this.shots) if (s.def.glow) want.push({ x: s.at.x, y: s.at.y, z: s.at.z, c: new THREE.Color(s.def.c), i: 9, r: 5, w: 400 });

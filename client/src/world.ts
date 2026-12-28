@@ -3,7 +3,7 @@ import { CHUNK, HEIGHT_UNIT, type Terrain } from '../../shared/grid.ts';
 import type { ChunkData, Stack } from '../../shared/messages.ts';
 
 export interface GroundDef { id: number; key: string; walkable: boolean; speed: number; texture: string; color: number; map: number; hard: boolean; grass: number; water: boolean; }
-export interface ObjectDef { id: number; key: string; name: string; solid: boolean; sight: boolean; model: string; color: number; color2: number; scale: number; light: number; use: boolean; map: number; }
+export interface ObjectDef { id: number; key: string; name: string; solid: boolean; sight: boolean; model: string; color: number; color2: number; scale: number; height: number; light: number; use: boolean; map: number; }
 export const ckey = (cx: number, cy: number) => cy * 4096 + cx;
 const H = CHUNK + 3, G = CHUNK + 2;
 

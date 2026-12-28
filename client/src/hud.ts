@@ -102,14 +102,14 @@ export class Hud {
     this.target(null);
     this.binds = store.get<Bind[]>(`hot.${name}`, []);
     if (!this.binds.length) {
-      const spells = c.spells.filter(s => this.learns(s)).sort((a, b) => a.level - b.level).slice(0, 7), start = c.vocations.find(v => v.key === voc);
+      const spells = c.spells.filter(s => this.learns(s)).sort((a, b) => a.level - b.level).slice(0, 7);
       this.binds = Array.from({ length: 10 }, (_, i): Bind => (spells[i] ? { t: 'spell', k: spells[i].key } : null));
-      void start;
-      for (const [i, k] of [[7, 'health_potion'], [8, 'mana_potion'], [9, 'meat']] as const) if (c.items.some(d => d.key === k)) this.binds[i] = { t: 'item', k };
+      this.fresh = true;
     }
     this.drawHot();
   }
-  private vocation = ''; private char = '';
+  private vocation = ''; private char = ''; private fresh = false;
+
   private learns(s: SpellDef) { return !s.itemOnly && !!s.words && (!s.vocations.length || s.vocations.includes(this.vocation)); }
 
   // --- status -----------------------------------------------------------------------------------------------------------------
@@ -124,7 +124,7 @@ export class Hud {
     this.refreshHot();
   }
   target(e: Entity | null) { this.targetBox.hidden = !e; if (e) this.targetBox.replaceChildren(el('div.row', {}, el('b', {}, e.name), el('span', {}, '')), el('div.bar.hp', {}, el('i'), el('span'))); }
-  zone(name: string, safe: boolean) { if (!name) return; this.zoneBox.replaceChildren(el('b', {}, name), el('span', { className: safe ? 'safe' : 'wild' }, safe ? 'Safe zone' : 'Wilderness')); this.zoneBox.classList.remove('on'); void this.zoneBox.offsetWidth; this.zoneBox.classList.add('on'); }
+  zone(name: string, safe: boolean) { if (!name) return; this.zoneBox.replaceChildren(el('b', {}, name), el('span', { className: safe ? 'safe' : 'wild' }, safe ? 'Safe zone' : 'Dangerous')); this.zoneBox.classList.remove('on'); void this.zoneBox.offsetWidth; this.zoneBox.classList.add('on'); }
   notice(tone: string, text: string) {
     if (tone === 'big') { this.big.textContent = text; this.big.classList.remove('on'); void this.big.offsetWidth; this.big.classList.add('on'); this.say('system', '', text); if (/^Quest/.test(text)) this.g.sounds.play('quest'); return; }
     if (tone === 'bad') this.g.sounds.play('error');
@@ -140,7 +140,14 @@ export class Hud {
   setConditions(c: [string, number][]) { this.conditions = c; this.condAt = this.g.now(); }
   setSkills(s: [number, number][]) { this.skills = s; this.redraw('skills'); }
   setQuests(q: any) { this.quests = q ?? {}; this.redraw('quests'); this.drawTracker(); }
-  inventory() { this.redraw('bag', 'dialog', 'quests'); this.refreshHot(); this.drawTracker(); }
+  /** New characters get what they carry on the last three slots: health, mana, food. */
+  private fillItems() {
+    this.fresh = false;
+    const has = (f: (u: NonNullable<ItemDef['use']>) => boolean) => this.g.bag.map(b => this.def(b)).find(d => d?.use && !d.use.spell && f(d.use))?.key;
+    [has(u => u.hp[1] > 0), has(u => u.mana[1] > 0), has(u => u.food > 0)].forEach((k, i) => { if (k && !this.binds[7 + i]) this.binds[7 + i] = { t: 'item', k }; });
+    this.drawHot();
+  }
+  inventory() { if (this.fresh && this.g.bag.some(Boolean)) this.fillItems(); this.redraw('bag', 'dialog', 'quests'); this.refreshHot(); this.drawTracker(); }
 
   frame() {
     const g = this.g, t = g.target, now = g.now();

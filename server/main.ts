@@ -1,5 +1,6 @@
 /** npm start. Options: --check validates the datapack and exits; --data, --save and --port override defaults. */
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Content, PackError } from '../engine/content.ts';
 import { generateWorld } from '../engine/world/generate.ts';
@@ -19,7 +20,7 @@ try {
   } else {
     const { SqliteStorage } = await import('./sqlite.ts');
     const { startHost } = await import('./host.ts');
-    const host = await startHost({ pack, storage: new SqliteStorage(args.save), webRoot: 'dist/web', log, port: args.port ? Number(args.port) : undefined });
+    const host = await startHost({ pack, storage: new SqliteStorage(args.save), webRoot: 'dist/web', modelRoot: join(args.data, 'models'), log, port: args.port ? Number(args.port) : undefined });
     host.game.scripts.reloader = async () => {
       const list = await loadScripts(args.data, log);
       return `Reloaded ${host.game.scripts.load(list)} scripts.`;

@@ -12,15 +12,15 @@ export type Quality = 'low' | 'medium' | 'high';
 interface Hour { h: number; sun: number; sunI: number; sky: number; ground: number; ambI: number; fog: number; }
 /** Light through the day, interpolated between these hours. */
 const DAY: Hour[] = [
-  { h: 0, sun: 0x8fa8e0, sunI: 0.55, sky: 0x4a5f96, ground: 0x23263a, ambI: 0.62, fog: 0x151c30 },
-  { h: 4.8, sun: 0x8fa8e0, sunI: 0.5, sky: 0x4f6092, ground: 0x282a3c, ambI: 0.62, fog: 0x1c2338 },
-  { h: 6.3, sun: 0xffa870, sunI: 1.7, sky: 0x9aa4c4, ground: 0x5a4a48, ambI: 0.85, fog: 0xb08f86 },
-  { h: 8.5, sun: 0xffe2b8, sunI: 2.9, sky: 0xb8d0ea, ground: 0x7a6c54, ambI: 1.15, fog: 0xb4c6cc },
-  { h: 13, sun: 0xfff2da, sunI: 3.4, sky: 0xc4dcf4, ground: 0x84785e, ambI: 1.25, fog: 0xb8d0da },
-  { h: 17, sun: 0xffdca4, sunI: 3.0, sky: 0xb8c8e0, ground: 0x80694c, ambI: 1.1, fog: 0xc8bca4 },
+  { h: 0, sun: 0x8fa8e0, sunI: 1.25, sky: 0x5a70ac, ground: 0x343a52, ambI: 1.35, fog: 0x151c30 },
+  { h: 4.8, sun: 0x8fa8e0, sunI: 1.2, sky: 0x5c70a8, ground: 0x363a50, ambI: 1.3, fog: 0x1c2338 },
+  { h: 6.3, sun: 0xffa870, sunI: 2.0, sky: 0x9aa4c4, ground: 0x5a4a48, ambI: 1.05, fog: 0xb08f86 },
+  { h: 8.5, sun: 0xffdcaa, sunI: 2.7, sky: 0xa4c0e4, ground: 0x6c6048, ambI: 0.9, fog: 0xa8bcc4 },
+  { h: 13, sun: 0xffeccb, sunI: 2.5, sky: 0xa0c0e8, ground: 0x70664c, ambI: 0.88, fog: 0xa8c4d2 },
+  { h: 17, sun: 0xffdca4, sunI: 2.8, sky: 0xacc0e0, ground: 0x745e42, ambI: 0.95, fog: 0xc8bca4 },
   { h: 19.2, sun: 0xff9a5a, sunI: 2.0, sky: 0x9a8fb4, ground: 0x5e4640, ambI: 0.85, fog: 0xa8786a },
-  { h: 20.8, sun: 0x8a90d0, sunI: 0.6, sky: 0x565f96, ground: 0x2c2a40, ambI: 0.65, fog: 0x2c2c46 },
-  { h: 24, sun: 0x8fa8e0, sunI: 0.55, sky: 0x4a5f96, ground: 0x23263a, ambI: 0.62, fog: 0x151c30 },
+  { h: 20.8, sun: 0x8a90d0, sunI: 1.2, sky: 0x6068a4, ground: 0x383850, ambI: 1.3, fog: 0x2c2c46 },
+  { h: 24, sun: 0x8fa8e0, sunI: 1.25, sky: 0x5a70ac, ground: 0x343a52, ambI: 1.35, fog: 0x151c30 },
 ];
 
 export class Stage {
@@ -47,6 +47,7 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -84,7 +85,7 @@ export class Stage {
     this.grade = new ShaderPass({
       uniforms: { tDiffuse: { value: null }, uHurt: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform sampler2D tDiffuse; uniform float uHurt; varying vec2 vUv; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.12); c = mix(c, c * c * (3.0 - 2.0 * c), 0.22); vec2 p = vUv * 2.0 - 1.0; float v = dot(p * vec2(0.62, 0.72), p * vec2(0.62, 0.72)); c *= 1.0 - v * 0.32; c = mix(c, vec3(0.55, 0.04, 0.02), clamp(uHurt * smoothstep(0.35, 1.1, v), 0.0, 0.75)); gl_FragColor = vec4(c, 1.0); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; uniform float uHurt; varying vec2 vUv; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.16); c = mix(c, c * c * (3.0 - 2.0 * c), 0.32); vec2 p = vUv * 2.0 - 1.0; float v = dot(p * vec2(0.62, 0.72), p * vec2(0.62, 0.72)); c *= 1.0 - v * 0.32; c = mix(c, vec3(0.55, 0.04, 0.02), clamp(uHurt * smoothstep(0.35, 1.1, v), 0.0, 0.75)); gl_FragColor = vec4(c, 1.0); }',
     });
     this.composer.addPass(this.grade);
     this.resize(this.w, this.h);
@@ -120,9 +121,9 @@ export class Stage {
     const fog = this.scene.fog as THREE.Fog, bg = this.scene.background as THREE.Color;
     if (under) {
       this.night = 1;
-      this.sun.color.setHex(0x9aa8c8); this.sun.intensity = 0.28;
-      this.sky.color.setHex(0x6a7088); this.sky.groundColor.setHex(0x3a3230); this.sky.intensity = 0.42;
-      fog.color.setHex(0x0b0a0c); this.scene.environmentIntensity = 0.06;
+      this.sun.color.setHex(0x9aa8c8); this.sun.intensity = 0.85;
+      this.sky.color.setHex(0x7a82a0); this.sky.groundColor.setHex(0x4a4040); this.sky.intensity = 1.25;
+      fog.color.setHex(0x0e0d12); this.scene.environmentIntensity = 0.06;
       fog.near = this.zoom + 4; fog.far = this.zoom + 24;
     } else {
       this.night = 1 - smooth(5.4, 7.4, h) * (1 - smooth(18.4, 20.6, h));
@@ -146,6 +147,7 @@ export class Stage {
     this.sun.target.updateMatrixWorld();
   }
   render(ms: number) {
+    this.renderer.info.reset();
     this.composer.render();
     if (!this.adaptive) return;
     this.frameMs += (Math.min(100, ms) - this.frameMs) * 0.03;

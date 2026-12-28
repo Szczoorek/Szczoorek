@@ -19,9 +19,9 @@ export const passwords: Passwords = {
   },
 };
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.map': 'application/json', '.svg': 'image/svg+xml' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.map': 'application/json', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary' };
 
-export interface HostOptions { pack: RawPack; storage: Storage; port?: number; host?: string; webRoot?: string; log?: (m: string) => void; }
+export interface HostOptions { pack: RawPack; storage: Storage; port?: number; host?: string; webRoot?: string; /** Folder with the datapack's .glb models. */ modelRoot?: string; log?: (m: string) => void; }
 
 export async function startHost(o: HostOptions) {
   const log = o.log ?? (() => {});
@@ -40,6 +40,8 @@ export async function startHost(o: HostOptions) {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     if (path === '/status') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(status())); return; }
     if (path === '/highscores') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(o.storage.highscores(50).map(({ name, level, vocation }) => ({ name, level, vocation })))); return; }
+    const model = /^\/models\/([^/\\]+\.glb)$/i.exec(path)?.[1];
+    if (model && o.modelRoot && o.pack.models?.includes(model)) { res.writeHead(200, { 'content-type': TYPES['.glb'], 'cache-control': 'no-cache' }); createReadStream(join(o.modelRoot, model)).pipe(res); return; }
     if (!path || !o.webRoot) { res.writeHead(404).end(); return; }
     const file = normalize(join(o.webRoot, path.endsWith('/') ? `${path}index.html` : path));
     if (!file.startsWith(normalize(o.webRoot) + sep) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }

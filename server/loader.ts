@@ -1,5 +1,5 @@
 /** Reads the datapack from disk. */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseDocument } from 'yaml';
@@ -41,6 +41,7 @@ export async function loadPack(root: string, log: (m: string) => void = console.
   const pack: RawPack = {
     config: one('config'), grounds: one('grounds'), objects: one('objects'), items: one('items'), spells: one('spells'), vocations: one('vocations'), quests: one('quests'),
     world: one('world/world'), monsters: folder('monsters'), npcs: folder('npcs'), prefabs: folder('world/prefabs'), scripts: await loadScripts(root, log),
+    models: existsSync(join(root, 'models')) ? readdirSync(join(root, 'models')).filter(f => /\.glb$/i.test(f)) : [],
   };
   if (issues.length) throw new PackError(issues);
   return pack;

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Content, PackError } from '../engine/content.ts';
 import { generateWorld } from '../engine/world/generate.ts';
 import { loadPack } from '../server/loader.ts';
-import { testPack } from './helpers.ts';
+import { testHost, testPack } from './helpers.ts';
 
 test('the shipped datapack is valid and every place can be reached on foot', async () => {
   const c = new Content(await loadPack('data'));
@@ -49,4 +49,20 @@ test('mistakes in the datapack are reported together, with locations and suggest
     assert.match(e.message, /fire_bolt\.min: Unknown variable "levle"/);
     return true;
   });
+});
+
+test('.glb models: missing files are reported, listed files are served, nothing else is', async () => {
+  const pack = await testPack(p => { p.objects = { ...p.objects, well: { ...p.objects.well, model: 'wel.glb' } }; p.models = ['well.glb']; });
+  assert.throws(() => new Content(pack), (e: PackError) => e.issues.some(i => i.includes('objects.well.model') && i.includes('did you mean "well.glb"')));
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'isoria-models-'));
+  writeFileSync(join(dir, 'well.glb'), 'glTF-bytes'); writeFileSync(join(dir, 'secret.glb'), 'unlisted');
+  const h = await testHost(p => { p.models = ['well.glb']; }, undefined, { modelRoot: dir });
+  try {
+    const get = (f: string) => fetch(`http://127.0.0.1:${h.port}/models/${f}`);
+    const ok = await get('well.glb');
+    assert.equal(ok.headers.get('content-type'), 'model/gltf-binary');
+    assert.equal(await ok.text(), 'glTF-bytes');
+    for (const f of ['secret.glb', '..%2Fconfig.yml', '%2e%2e/config.yml']) assert.equal((await get(f)).status, 404, f);
+  } finally { await h.stop(); rmSync(dir, { recursive: true }); }
 });

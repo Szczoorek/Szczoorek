@@ -18,7 +18,7 @@ import { ClientWorld } from './world.ts';
 const YAW = (dir: number) => ((4 - dir) * Math.PI) / 4;
 
 export class Entity {
-  id: number; kind: number; name: string; title = ''; level: number; hp: number; boss = false;
+  id: number; kind: number; name: string; title = ''; level: number; hp: number; boss = false; tame = false;
   x: number; y: number;
   wx: number; wz: number;
   fromX = 0; fromZ = 0; t = 1; ms = 1; speed = 0;
@@ -113,7 +113,7 @@ export class Game {
   // --- actors -------------------------------------------------------------------------------------------------------------
   private itemByKey(k: string) { return k ? this.content.items.find(i => i.key === k) : undefined; }
   actorFromLook(l: LookDef) {
-    const a = new Actor(l.model), w = l.wear;
+    const a = new Actor(l.model, l.height), w = l.wear;
     a.scale = l.scale;
     a.dress(l.outfit, { hand: this.itemByKey(w.hand), offhand: this.itemByKey(w.offhand), head: this.itemByKey(w.head), body: this.itemByKey(w.body) });
     if (!l.outfit) a.colors(l.colors);
@@ -167,7 +167,7 @@ export class Game {
       let a: Actor, e: Entity;
       if (c.kind === KIND.PLAYER) { a = this.dressPlayer(new Actor('human'), c.look!); e = new Entity(c, a); }
       else if (c.kind === KIND.NPC) { const d = this.content.npcs[c.def]; a = this.actorFromLook(d.look); e = new Entity(c, a); e.name = d.name; e.title = d.title; }
-      else { const d = this.content.monsters[c.def]; a = this.actorFromLook(d.look); e = new Entity(c, a); e.name = d.name; e.boss = d.boss; }
+      else { const d = this.content.monsters[c.def]; a = this.actorFromLook(d.look); e = new Entity(c, a); e.name = d.name; e.boss = d.boss; e.tame = !d.hostile; }
       e.born = old || c.id === this.meId ? 0 : this.now();
       if (old) { e.wx = old.wx; e.wz = old.wz; e.moveTo(c.x, c.y, 100); if (this.target === old) this.target = e; }
       this.ents.set(c.id, e);
@@ -221,7 +221,8 @@ export class Game {
       if (!e) return;
       const tone = kind === FLOAT.DAMAGE ? (mine ? 'hurt' : ['damage', 'fire', 'ice', 'energy', 'earth', 'holy', 'death', 'heal'][element]) : ['', 'heal', 'mana', 'exp', 'block', 'miss', 'level'][kind];
       const text = kind === FLOAT.BLOCK ? 'Blocked' : kind === FLOAT.MISS ? 'Miss' : kind === FLOAT.LEVEL ? `Level ${n}!` : kind === FLOAT.EXP ? `+${n} exp` : kind === FLOAT.DAMAGE ? String(n) : `+${n}`;
-      this.floats.push({ text, tone, x: e.wx, y: e.actor.pos.y + e.height, z: e.wz, t: 0, drift: (Math.random() - 0.5) * 0.7 });
+      const stack = kind === FLOAT.DAMAGE ? 0 : this.floats.filter(f => f.t < 0.35 && f.tone === tone && Math.hypot(f.x - e.wx, f.z - e.wz) < 1).length;
+      this.floats.push({ text, tone, x: e.wx, y: e.actor.pos.y + e.height + stack * 0.42, z: e.wz, t: 0, drift: (Math.random() - 0.5) * 0.7 });
       if (kind === FLOAT.DAMAGE && mine && this.stats) { const k = Math.min(1, n / this.stats.maxHp * 4); this.hurt = Math.max(this.hurt, 0.35 + k); this.stage.shake = Math.max(this.stage.shake, k); this.sounds.play('hurt'); }
       if (kind === FLOAT.LEVEL) { this.fx.burst('levelup', e.wx, e.actor.pos.y, e.wz); if (mine) this.sounds.play('level'); }
     },
@@ -239,7 +240,7 @@ export class Game {
   hostile(e: Entity) { return e.kind === KIND.MONSTER; }
   nextTarget(sign = 1) {
     if (!this.me) return;
-    const l = [...this.ents.values()].filter(e => this.hostile(e) && e.hp > 0 && this.distance(e.x, e.y) < 14).sort((a, b) => this.distance(a.x, a.y) - this.distance(b.x, b.y) || a.id - b.id);
+    const l = [...this.ents.values()].filter(e => this.hostile(e) && e.hp > 0 && this.distance(e.x, e.y) < 14).sort((a, b) => +a.tame - +b.tame || this.distance(a.x, a.y) - this.distance(b.x, b.y) || a.id - b.id);
     if (!l.length) return;
     const i = this.target ? l.indexOf(this.target) : -1;
     this.attack(l[(i + sign + l.length) % l.length]);
@@ -262,7 +263,7 @@ export class Game {
     let best: Pick | null = null, bd = 6;
     const test = (x: number, y: number, p: Partial<Pick>, bias = 0) => { const d = this.distance(x, y) + bias; if (d < bd) { bd = d; best = { x, y, entity: null, usable: '', items: [], ...p }; } };
     for (const e of this.ents.values()) if (e.kind === KIND.NPC) test(e.x, e.y, { entity: e });
-    for (const [k, items] of this.world.items) { const [x, y] = k.split(',').map(Number); if (items.length) test(x, y, { items }, -0.5); }
+    for (const [k, items] of this.world.items) { const [x, y] = k.split(',').map(Number); if (items.length) test(x, y, { items }, -2); }
     for (let y = me.y - 2; y <= me.y + 2; y++) for (let x = me.x - 2; x <= me.x + 2; x++) { const o = this.world.objectAt(x, y); if (o?.use) test(x, y, { usable: o.name }, 0.3); }
     if (best) this.interact(best);
   }
@@ -382,7 +383,7 @@ export class Game {
       f.x = m.actor.pos.x; f.z = m.actor.pos.z; f.y += (m.actor.pos.y - f.y) * Math.min(1, dt * 7);
       this.props.update(m.x, m.y, dt);
     }
-    this.creatures.render(list);
+    this.creatures.render(list, dt);
     this.ground.update();
     const day = this.dayAuto && this.content ? (this.day + (now - this.dayAt) / 60000 / this.content.server.dayMinutes) % 1 : this.day;
     this.stage.update(dt, day, this.world.z > 0);

@@ -15,9 +15,9 @@ export async function testPack(change?: (p: any) => void): Promise<RawPack> {
   change?.(p);
   return p;
 }
-export async function testHost(change?: (p: any) => void, storage = new MemoryStorage()) {
+export async function testHost(change?: (p: any) => void, storage = new MemoryStorage(), extra: Partial<Parameters<typeof startHost>[0]> = {}) {
   const errors: string[] = [];
-  const host = await startHost({ pack: await testPack(change), storage, port: 0, host: '127.0.0.1', log: m => { if (m.startsWith('[error]')) errors.push(m); } });
+  const host = await startHost({ pack: await testPack(change), storage, port: 0, host: '127.0.0.1', log: m => { if (m.startsWith('[error]')) errors.push(m); }, ...extra });
   return { ...host, errors, storage };
 }
 
