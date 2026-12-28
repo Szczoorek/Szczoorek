@@ -1,0 +1,7 @@
+name: Captain Ilse
+title: Town guard
+look: { model: human, scale: 1.03, outfit: { hair: "#d9b36a", style: 2, shirt: "#3f5f86", pants: "#3a3f4a", boots: "#2b2a30" }, wear: { hand: long_sword, offhand: tower_shield, body: chain_mail } }
+wander: 0
+greet: Eyes open, {player}. Do you have business with the guard?
+topics:
+  roads: { label: Which roads are safe?, text: "North, for a while. West has goblins. East has worse, once you go underground. South turns to desert, and the bandits there do not ask twice." }

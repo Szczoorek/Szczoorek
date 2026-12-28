@@ -1,0 +1,221 @@
+# The open world. Terrain and biomes are generated from `seed`; towns, camps and dungeons are placed
+# on top from data/world/prefabs. Coordinates are [x, y]: x grows east, y grows south.
+# See the result without playing:  npm run map   (writes dist/map.png)
+
+size: 1024            # tiles per side, multiple of 32
+seed: 90210
+seaLevel: 4           # metres
+
+terrain:
+  hills: 1.7          # height of rolling hills, metres
+  mountains: 17       # height of mountain ranges, metres
+  lakes: 1            # 0 = no inland lakes
+  featureSize: 190    # size of bays, ranges and valleys, tiles
+  water: water
+  beach: sand
+  cliff: rock
+  peak: snow
+
+# The first biome whose temperature and moisture ranges match wins (values are roughly 0..1; north is cold).
+# scatter: chance per tile. forest: chance per tile inside woods, fading towards their edges.
+# monsters: weighted list; distance = tiles from the start, so danger grows as players explore.
+biomes:
+  tundra:
+    temperature: [-1, 0.24]
+    ground: snow
+    scatter: { rock: 0.004, boulder: 0.002, tree_snow_pine: 0.006, crystal: 0.0006 }
+    forest: { tree_snow_pine: 0.085 }
+    monsters:
+      - { monster: frost_wolf, weight: 5 }
+      - { monster: ice_golem, weight: 2, distance: [260, 9999] }
+      - { monster: bear, weight: 1 }
+      - { monster: deer, weight: 1 }
+  taiga:
+    temperature: [0.24, 0.4]
+    ground: forest_floor
+    patch: grass
+    patchAmount: 0.4
+    scatter: { rock: 0.004, fern: 0.03, mushrooms: 0.004, boulder: 0.0015, log: 0.001, stump: 0.001 }
+    forest: { tree_pine: 0.1, tree_birch: 0.012 }
+    monsters:
+      - { monster: wolf, weight: 4 }
+      - { monster: bear, weight: 3, distance: [90, 9999] }
+      - { monster: deer, weight: 2 }
+      - { monster: troll, weight: 2, distance: [150, 9999] }
+      - { monster: golem, weight: 1, distance: [240, 9999] }
+  desert:
+    temperature: [0.72, 2]
+    moisture: [-1, 0.62]
+    ground: sand
+    patch: dry_grass
+    patchAmount: 0.3
+    scatter: { cactus: 0.007, rock: 0.003, bones: 0.0012, tree_dead: 0.001, boulder: 0.0015 }
+    forest: { tree_palm: 0.02 }
+    monsters:
+      - { monster: scorpion, weight: 5 }
+      - { monster: bandit, weight: 2 }
+      - { monster: bandit_archer, weight: 1 }
+      - { monster: drake, weight: 1, distance: [300, 9999] }
+  swamp:
+    temperature: [0.4, 2]
+    moisture: [0.72, 2]
+    ground: swamp
+    patch: forest_floor
+    patchAmount: 0.35
+    scatter: { reeds: 0.05, mushrooms: 0.008, tree_dead: 0.012, log: 0.003, fern: 0.02 }
+    forest: { tree_oak: 0.05, tree_dead: 0.02 }
+    monsters:
+      - { monster: slime, weight: 5 }
+      - { monster: spider, weight: 3 }
+      - { monster: giant_spider, weight: 0.5, distance: [220, 9999] }
+      - { monster: wraith, weight: 1, distance: [200, 9999] }
+  steppe:
+    temperature: [0.6, 2]
+    ground: dry_grass
+    patch: meadow
+    patchAmount: 0.35
+    scatter: { rock: 0.003, bush: 0.006, flowers: 0.01, boulder: 0.001 }
+    forest: { tree_autumn: 0.045, tree_birch: 0.02 }
+    monsters:
+      - { monster: boar, weight: 3 }
+      - { monster: wolf, weight: 2 }
+      - { monster: goblin, weight: 2 }
+      - { monster: bandit, weight: 2, distance: [120, 9999] }
+      - { monster: bandit_archer, weight: 1, distance: [120, 9999] }
+  grassland:
+    temperature: [-1, 2]
+    ground: grass
+    patch: meadow
+    patchAmount: 0.4
+    scatter: { flowers: 0.018, flowers_blue: 0.008, bush: 0.007, berry_bush: 0.0015, rock: 0.002, boulder: 0.0008, fern: 0.006, mushrooms: 0.001 }
+    forest: { tree_oak: 0.06, tree_birch: 0.03 }
+    monsters:
+      - { monster: rat, weight: 3, distance: [0, 90] }
+      - { monster: deer, weight: 2 }
+      - { monster: boar, weight: 3 }
+      - { monster: slime, weight: 2, distance: [60, 200] }
+      - { monster: wolf, weight: 3, distance: [70, 9999] }
+      - { monster: spider, weight: 2, distance: [80, 9999] }
+      - { monster: bear, weight: 1, distance: [140, 9999] }
+      - { monster: goblin, weight: 2, distance: [100, 9999] }
+
+wildSpawns:
+  cellSize: 13          # one spawn attempt per cell of this many tiles
+  respawnSeconds: 50
+  clearAroundStart: 46
+
+# Named regions. safe: no fighting, monsters cannot enter. flatten: level the ground and clear trees.
+areas:
+  - { name: Alderwick, at: [512, 512], radius: 40, safe: true, flatten: true }
+
+# Glyphs shared by every prefab. A prefab can add or override glyphs in its own legend.
+legend:
+  "#": { object: wall_stone, ground: cobble }
+  "%": { object: wall_stone_window, ground: cobble }
+  "=": { object: wall_wood, ground: planks }
+  "+": { object: wall_wood_window, ground: planks }
+  "R": { object: wall_ruin }
+  "D": { object: door_closed, ground: planks }
+  ".": { ground: planks }
+  "_": { ground: tiles }
+  ",": { ground: cobble }
+  ":": { ground: path }
+  "~": {}
+  "p": { object: pillar, ground: tiles }
+  "t": { object: table, ground: planks }
+  "c": { object: chair, ground: planks }
+  "b": { object: bed, ground: planks }
+  "k": { object: bookshelf, ground: planks }
+  "o": { object: counter, ground: planks }
+  "r": { object: barrel, ground: planks }
+  "x": { object: crate, ground: planks }
+  "C": { object: storage_chest, ground: planks }
+  "l": { object: wall_torch, ground: planks }
+  "L": { object: lamp_post }
+  "f": { object: fence }
+  "h": { object: hay }
+  "F": { object: campfire, ground: dirt }
+  "T": { object: tent, ground: dirt }
+  "d": { ground: dirt }
+  ">": { object: stairs_down, ground: cobble, stairs: true }
+
+places:
+  - { prefab: temple, at: [505, 485] }
+  - { prefab: plaza, at: [503, 503] }
+  - { prefab: tavern, at: [484, 516] }
+  - { prefab: smithy, at: [525, 500] }
+  - { prefab: alchemist, at: [526, 516] }
+  - { prefab: storage_hall, at: [506, 525] }
+  - { prefab: house, at: [486, 499] }
+  - { prefab: house, at: [526, 487] }
+  - { prefab: house_garden, at: [484, 531] }
+  - { prefab: house, at: [524, 531] }
+  - { name: Old Cellars, prefab: cellar_entrance, at: [540, 488] }
+  - { name: Goblin Tollgate, prefab: goblin_camp, at: [392, 500] }
+  - { name: Old Graveyard, prefab: graveyard, at: [632, 516] }
+  - { name: Troll Hollow, prefab: cave_mouth, at: [640, 388] }
+  - { name: Bandit Hideout, prefab: bandit_camp, at: [498, 668] }
+  - { name: Weaver's Den, prefab: cave_mouth, at: [420, 610] }
+  - { name: Emberpeak, prefab: cave_mouth, at: [372, 330] }
+
+# straight: exactly as drawn. Otherwise the road finds its own way around water and steep hills.
+roads:
+  - { from: [500, 505], to: [500, 470], width: 2, ground: cobble, straight: true }
+  - { from: [503, 512], to: [470, 512], width: 2, ground: cobble, straight: true }
+  - { from: [520, 512], to: [554, 512], width: 2, ground: cobble, straight: true }
+  - { from: [502, 520], to: [502, 554], width: 2, ground: cobble, straight: true }
+  - { from: [544, 512], to: [544, 494], width: 1, ground: path, straight: true }
+  - { from: [470, 512], to: [411, 509], width: 2, ground: path }
+  - { from: [554, 512], to: [631, 524], width: 2, ground: path }
+  - { from: [500, 470], to: [644, 396], width: 2, ground: path }
+  - { from: [502, 554], to: [507, 667], width: 2, ground: path }
+  - { from: [470, 512], to: [424, 618], width: 1, ground: path }
+  - { from: [500, 470], to: [376, 338], width: 1, ground: path }
+
+# Underground maps hang below a place whose prefab has a glyph with stairs: true.
+# distance is counted in steps from the stairs; the boss lives at the farthest point.
+dungeons:
+  - name: Old Cellars
+    place: Old Cellars
+    radius: 20
+    density: 0.05
+    respawnSeconds: 25
+    scatter: { stalagmite: 0.012, bones: 0.01, cobweb: 0.01, mushrooms: 0.01 }
+    monsters: [{ monster: rat, weight: 5 }, { monster: bat, weight: 2, distance: [12, 999] }, { monster: slime, weight: 1, distance: [25, 999] }]
+  - name: Sunken Crypt
+    place: Old Graveyard
+    radius: 36
+    ground: crypt_floor
+    density: 0.03
+    scatter: { bones: 0.02, stalagmite: 0.006, gravestone: 0.006, cobweb: 0.008 }
+    monsters: [{ monster: skeleton, weight: 5 }, { monster: skeleton_archer, weight: 2, distance: [15, 999] }, { monster: wraith, weight: 1, distance: [35, 999] }]
+    boss: bone_lord
+    bossRespawnSeconds: 900
+  - name: Troll Hollow
+    place: Troll Hollow
+    radius: 32
+    density: 0.025
+    scatter: { stalagmite: 0.02, crystal: 0.006, bones: 0.01, mushrooms: 0.006 }
+    monsters: [{ monster: troll, weight: 4 }, { monster: bat, weight: 2 }, { monster: golem, weight: 1, distance: [40, 999] }]
+  - name: Weaver's Den
+    place: Weaver's Den
+    radius: 28
+    density: 0.035
+    scatter: { cobweb: 0.05, stalagmite: 0.012, bones: 0.01 }
+    monsters: [{ monster: spider, weight: 6 }, { monster: giant_spider, weight: 1, distance: [30, 999] }]
+    boss: giant_spider
+    bossRespawnSeconds: 400
+  - name: Emberpeak Caverns
+    place: Emberpeak
+    radius: 44
+    ground: ash
+    density: 0.02
+    scatter: { crystal_red: 0.012, stalagmite: 0.02, bones: 0.008 }
+    monsters: [{ monster: fire_imp, weight: 5 }, { monster: drake, weight: 2, distance: [30, 999] }]
+    boss: ember_dragon
+    bossRespawnSeconds: 1800
+
+# Hand-placed spawns on top of the wild ones.
+spawns:
+  - { monster: rat, at: [556, 500], radius: 10, count: 5, respawnSeconds: 30 }
+  - { monster: deer, at: [470, 470], radius: 14, count: 4 }

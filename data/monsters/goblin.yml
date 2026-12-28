@@ -1,0 +1,17 @@
+name: Goblin
+look: { model: goblin, scale: 0.85, colors: ["#7d9a4a", "#7a5236", "#5b4634"] , wear: { hand: rusty_dagger } }
+health: 55
+experience: 32
+speed: 3.6
+armor: 3
+behaviour: { fleeBelowPercent: 15 }
+attacks:
+  - { kind: melee, damage: [0, 15] }
+  - { kind: ranged, every: 4, chance: 30, range: 5, damage: [2, 12], projectile: rock }
+loot:
+  - { item: gold, chance: 80, count: [4, 22] }
+  - { item: goblin_ear, chance: 35 }
+  - { item: rusty_dagger, chance: 10 }
+  - { item: leather_cap, chance: 8 }
+  - { item: bone_necklace, chance: 2 }
+voices: ["Pay toll!", "Shiny! Give shiny!", "Me first! Me first!"]

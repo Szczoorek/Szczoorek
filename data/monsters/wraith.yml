@@ -1,0 +1,16 @@
+name: Wraith
+look: { model: wraith, scale: 1.1, colors: ["#5a7f86", "#b8fff0"] }
+health: 260
+experience: 260
+speed: 3.8
+blood: death
+resist: { physical: 50, death: 100, holy: -50 }
+attacks:
+  - { kind: melee, damage: [10, 55], element: death }
+  - { kind: ranged, every: 4, chance: 60, range: 5, damage: [20, 50], element: death, projectile: death }
+loot:
+  - { item: gold, chance: 80, count: [20, 90] }
+  - { item: ectoplasm, chance: 35 }
+  - { item: ring_of_focus, chance: 2 }
+  - { item: spellbook, chance: 2 }
+voices: ["Stay... with us...", "Coooold..."]

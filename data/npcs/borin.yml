@@ -1,0 +1,10 @@
+name: Borin
+title: Blacksmith
+look: { model: human, scale: 1.05, outfit: { hair: "#3a2a22", style: 1, skin: "#c98a68", shirt: "#5a4a42", pants: "#3f3a38", boots: "#2b211b" }, wear: { hand: iron_mace } }
+greet: If it's sharp, I made it. If it's blunt, you did that. What do you need, {player}?
+topics:
+  trade: { label: Show me your wares, words: [buy, sell, weapon, armor], text: "Hold it by the handle.", shop: true }
+  craft: { label: How do I get stronger?, text: "Swing more. Skills grow with use, not with wishing. And eat something, you heal faster on a full stomach." }
+sells: { short_sword: 40, hatchet: 55, iron_mace: 190, long_sword: 480, battle_axe: 900, wooden_shield: 25, iron_shield: 290, leather_cap: 12, iron_helmet: 210, leather_armor: 60, chain_mail: 390, leather_legs: 18, chain_legs: 230, leather_boots: 12, hunting_bow: 65, yew_bow: 580 }
+buys: { rusty_dagger: 2, short_sword: 12, hatchet: 16, iron_mace: 55, long_sword: 130, battle_axe: 240, wooden_shield: 6, iron_shield: 80, tower_shield: 450, leather_cap: 3, iron_helmet: 60, horned_helmet: 550, leather_armor: 15, chain_mail: 110, plate_armor: 600, leather_legs: 4, chain_legs: 65, plate_legs: 450, hunting_bow: 18, yew_bow: 160, wolf_pelt: 10, bear_pelt: 30, dragon_scale: 200, golem_heart: 90, troll_tooth: 20 }
+voices: ["Hot metal, coming through!"]

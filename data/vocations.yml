@@ -1,0 +1,51 @@
+# health, mana, capacity: [at level 1, gained per level]. Regeneration is per second (with food).
+# skillRate: how fast skills grow, 1 = normal. skills: values at level 1.
+knight:
+  name: Knight
+  description: Heavy armour, heavy weapons. Stands in front so nobody else has to.
+  health: [185, 15]
+  mana: [60, 5]
+  capacity: [520, 25]
+  healthRegen: 1.6
+  manaRegen: 1.2
+  skillRate: { melee: 1.5, distance: 0.6, shielding: 1.5, magic: 0.4 }
+  skills: { melee: 14, distance: 8, shielding: 14, magic: 1 }
+  outfit: { hair: "#6b4226", style: 1, shirt: "#8c3a34", pants: "#4b4a52", boots: "#3b2a20" }
+  start: { equip: [short_sword, wooden_shield, leather_cap, leather_armor, leather_legs, leather_boots], bag: { health_potion: 8, meat: 3, homeward_stone: 2, gold: 30 } }
+ranger:
+  name: Ranger
+  description: Fast and precise. Wins fights before they reach arm's length.
+  health: [160, 10]
+  mana: [80, 10]
+  capacity: [470, 20]
+  healthRegen: 1.2
+  manaRegen: 1.6
+  speed: 1.05
+  skillRate: { melee: 0.8, distance: 1.5, shielding: 1, magic: 0.7 }
+  skills: { melee: 9, distance: 14, shielding: 10, magic: 2 }
+  outfit: { hair: "#a8743f", style: 2, shirt: "#4f6b3f", pants: "#5d4a35", boots: "#3f2c1f" }
+  start: { equip: [hunting_bow, leather_cap, leather_armor, leather_legs, leather_boots], bag: { health_potion: 6, mana_potion: 3, meat: 3, homeward_stone: 2, gold: 30 } }
+mage:
+  name: Mage
+  description: Fire, frost and lightning. Fragile up close, frightening from afar.
+  health: [135, 5]
+  mana: [130, 25]
+  capacity: [420, 10]
+  healthRegen: 0.8
+  manaRegen: 2.6
+  skillRate: { melee: 0.5, distance: 0.5, shielding: 0.6, magic: 1.5 }
+  skills: { melee: 8, distance: 8, shielding: 8, magic: 6 }
+  outfit: { hair: "#d8d2c4", style: 3, shirt: "#3f4a8a", pants: "#33354f", boots: "#2b2430" }
+  start: { equip: [apprentice_wand, traveler_shirt, leather_legs, leather_boots], bag: { health_potion: 4, mana_potion: 8, bread: 4, homeward_stone: 2, gold: 30 } }
+druid:
+  name: Druid
+  description: Heals friends and lets ice and thorns do the arguing.
+  health: [140, 6]
+  mana: [125, 24]
+  capacity: [430, 10]
+  healthRegen: 0.9
+  manaRegen: 2.6
+  skillRate: { melee: 0.5, distance: 0.5, shielding: 0.7, magic: 1.4 }
+  skills: { melee: 8, distance: 8, shielding: 9, magic: 5 }
+  outfit: { hair: "#7a3b22", style: 4, shirt: "#5a7f5a", pants: "#6a5a3f", boots: "#3f2c1f" }
+  start: { equip: [apprentice_wand, traveler_shirt, leather_legs, leather_boots], bag: { health_potion: 4, mana_potion: 8, bread: 4, homeward_stone: 2, gold: 30 } }

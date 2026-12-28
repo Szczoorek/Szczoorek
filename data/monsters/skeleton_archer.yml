@@ -1,0 +1,15 @@
+name: Skeleton Archer
+look: { model: skeleton, colors: ["#cfc4ac", "#3a3230"], wear: { hand: hunting_bow } }
+health: 90
+experience: 80
+speed: 3.2
+armor: 3
+blood: hit
+behaviour: { keepDistance: 5 }
+resist: { death: 100, earth: 60, holy: -40 }
+attacks:
+  - { kind: ranged, every: 2.2, range: 7, damage: [0, 34], projectile: arrow }
+loot:
+  - { item: gold, chance: 70, count: [5, 45] }
+  - { item: bone, chance: 50 }
+  - { item: hunting_bow, chance: 4 }

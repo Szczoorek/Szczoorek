@@ -1,0 +1,11 @@
+name: Boar
+look: { model: boar, scale: 1, colors: ["#5f4a3c", "#d9cdb8"] }
+health: 45
+experience: 18
+speed: 3.2
+armor: 2
+behaviour: { hostile: false }
+attacks:
+  - { kind: melee, damage: [0, 14] }
+loot:
+  - { item: meat, chance: 80, count: [1, 2] }

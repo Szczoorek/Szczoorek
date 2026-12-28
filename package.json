@@ -1,0 +1,34 @@
+{
+  "name": "isoria",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Data-driven, server-authoritative 3D isometric MMO engine inspired by OpenTibia servers",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node tools/build-client.ts && node server/main.ts",
+    "dev": "node tools/dev.ts",
+    "build": "node tools/build-client.ts",
+    "check": "node server/main.ts --check",
+    "map": "node tools/render-map.ts",
+    "loadtest": "node tools/loadtest.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.1",
+    "@fontsource/alegreya-sc": "^6.0.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0",
+    "ws": "^8.23.4",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2"
+  }
+}

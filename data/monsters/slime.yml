@@ -1,0 +1,12 @@
+name: Green Slime
+look: { model: slime, scale: 0.9, colors: ["#86c850", "#c8f090"] }
+health: 50
+experience: 22
+speed: 1.8
+resist: { earth: 100, fire: -20 }
+blood: earth
+attacks:
+  - { kind: melee, damage: [0, 10], element: earth, condition: { type: poison, seconds: 6, every: 2, amount: 2 } }
+loot:
+  - { item: gold, chance: 60, count: [2, 12] }
+  - { item: slime_core, chance: 25 }

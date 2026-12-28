@@ -1,0 +1,8 @@
+name: Brother Anselm
+title: Temple keeper
+look: { model: human, outfit: { hair: "#c9c2b4", style: 0, shirt: "#d8ccb0", pants: "#b8a988", boots: "#5a4632" } }
+greet: Peace, {player}. The temple is warm and the door is open.
+topics:
+  heal: { label: Please heal me, words: [heal], text: "Hold still. There. Try to keep it that way.", heal: true }
+  safe: { label: Is it safe here?, text: "Inside the town nobody may fight and no beast will enter. Outside is another matter." }
+  start: { label: Where should I begin?, text: "Speak with Marta at the inn west of the square. She always has a small problem that needs a strong arm." }

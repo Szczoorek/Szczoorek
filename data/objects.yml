@@ -1,0 +1,68 @@
+# Fixed things on the map. `model` is a client model (defaults to the key).
+# solid: blocks walking. blocksSight: blocks arrows and spells. usable: shown as interactive,
+# react to it in a script with game.onUseObject(). light: glow radius in tiles.
+
+# --- nature
+tree_oak:       { blocksSight: true, color: "#6f9a3c", color2: "#6b4a30", map: "#365c22" }
+tree_birch:     { blocksSight: true, color: "#9ab84a", color2: "#d9d3c5", map: "#456b28" }
+tree_autumn:    { blocksSight: true, model: tree_oak, color: "#cf7a34", color2: "#5f4330", map: "#8c5426" }
+tree_pine:      { blocksSight: true, color: "#3f6e45", color2: "#5c4230", map: "#28502f" }
+tree_snow_pine: { blocksSight: true, model: tree_pine, color: "#8fb0a8", color2: "#56402f", map: "#6d8f88" }
+tree_palm:      { color: "#6fa048", color2: "#94724a", map: "#5c8a3e" }
+tree_dead:      { color2: "#5d4f45", map: "#5a4d44" }
+stump:          { color2: "#7a5a3c", map: "#6b5038" }
+log:            { color2: "#6e5038", map: "#6b5038" }
+bush:           { solid: false, color: "#668f3f", map: "#4d7430" }
+berry_bush:     { name: berry bush, usable: true, model: bush, color: "#4f7f3c", color2: "#c23b52", map: "#4d7430" }
+berry_bush_empty: { name: picked bush, model: bush, color: "#5d8743", map: "#4d7430" }
+fern:           { solid: false, color: "#5f9348" }
+flowers:        { solid: false, color: "#d9694f", color2: "#e8d06a" }
+flowers_blue:   { solid: false, model: flowers, color: "#6f86d6", color2: "#e9e3d2" }
+mushrooms:      { solid: false, color: "#b9553f", color2: "#e6d9bf" }
+reeds:          { solid: false, color: "#8a9550" }
+cactus:         { color: "#5d8b4a", map: "#4d7a3c" }
+rock:           { color: "#8f8a83", map: "#77736d" }
+boulder:        { blocksSight: true, color: "#87827b", map: "#6d6963" }
+crystal:        { color: "#74c7d6", light: 5, map: "#74c7d6" }
+crystal_red:    { model: crystal, color: "#e0684e", light: 5, map: "#e0684e" }
+stalagmite:     { color: "#75695f", map: "#4a423c" }
+bones:          { solid: false, color: "#d8cdb6" }
+cobweb:         { solid: false, color: "#d9dde0" }
+
+# --- buildings
+wall_stone:        { blocksSight: true, color: "#b3a896", color2: "#8f8574", map: "#6f675b" }
+wall_stone_window: { model: wall_stone_window, color: "#b3a896", color2: "#8f8574", map: "#6f675b" }
+wall_wood:         { blocksSight: true, color: "#e3d3b4", color2: "#6a482f", map: "#6a4a33" }
+wall_wood_window:  { color: "#e3d3b4", color2: "#6a482f", map: "#6a4a33" }
+wall_ruin:         { color: "#8d877b", color2: "#726c61", map: "#6b665c" }
+door_closed:       { name: door, usable: true, blocksSight: true, color: "#8a5a36", color2: "#6a482f", map: "#a8743f" }
+door_open:         { name: door, usable: true, solid: false, color: "#8a5a36", color2: "#6a482f", map: "#a8743f" }
+pillar:            { blocksSight: true, color: "#c4baa8", map: "#8d8577" }
+fence:             { color2: "#7a5a3c", map: "#7a5a3c" }
+stairs_down:       { name: stairs down, solid: false, color: "#8d857a", map: "#ffe27a" }
+stairs_up:         { name: stairs up, solid: false, color: "#a59c8e", map: "#ffe27a" }
+
+# --- furniture and town
+table:        { color2: "#8a6040", map: "#7a573b" }
+chair:        { solid: false, color2: "#8a6040" }
+bed:          { color: "#a8483c", color2: "#7a5236", map: "#a8483c" }
+bookshelf:    { blocksSight: true, color: "#7d4c3a", color2: "#6b472e", map: "#6b472e" }
+counter:      { color2: "#80573a", map: "#7a573b" }
+barrel:       { color2: "#8a5f3c", map: "#7a573b" }
+crate:        { color2: "#9a7248", map: "#7a573b" }
+hay:          { color: "#d9b85c", map: "#c9a94f" }
+storage_chest: { name: storage chest, usable: true, model: chest, color: "#c99a3f", color2: "#7a4e30", map: "#ffcf5a" }
+anvil:        { color: "#5a5e66", map: "#4c5058" }
+forge:        { color: "#8a7d72", light: 7, map: "#d9702f" }
+lamp_post:    { color2: "#4a4038", color: "#ffd38a", light: 8, map: "#e9c987" }
+wall_torch:   { model: torch, color2: "#5d4433", color: "#ffb060", light: 7, solid: false }
+campfire:     { color2: "#6e5038", color: "#ff9a4a", light: 9, map: "#e0813a" }
+well:         { name: old well, usable: true, color: "#a59c8e", color2: "#7a5236", map: "#7f94a0" }
+fountain:     { color: "#c4baa8", map: "#7fb0c4" }
+statue:       { blocksSight: true, color: "#b0aa9e", map: "#8d8577" }
+altar:        { color: "#d6cdbb", color2: "#a8483c", light: 5, map: "#d6cdbb" }
+stall:        { color: "#b8493c", color2: "#7a5236", map: "#b8493c" }
+sign:         { usable: true, color2: "#8a6040", map: "#7a573b" }
+tent:         { blocksSight: true, color: "#b59a6a", color2: "#6a482f", map: "#a88d5e" }
+banner:       { color: "#8f3b34", color2: "#5d4433", map: "#8f3b34" }
+gravestone:   { color: "#99958d", map: "#8a867e" }

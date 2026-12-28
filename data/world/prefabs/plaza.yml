@@ -1,0 +1,29 @@
+safe: true
+legend:
+  "O": { object: fountain, ground: cobble }
+  "S": { object: stall, ground: cobble }
+  "H": { npc: trader_hamza, ground: cobble }
+  "I": { npc: captain_ilse, ground: cobble }
+  "i": { object: sign, ground: cobble }
+  "L": { object: lamp_post, ground: cobble }
+  "w": { object: well, ground: cobble }
+  "x": { object: crate, ground: cobble }
+  "r": { object: barrel, ground: cobble }
+rows: |
+  ~~,,,,,,,,,,,,,~~
+  ~L,,,,,,,,,,,,,L~
+  ,,,,,,,,,,,,,,,,,
+  ,,,Sr,,,,,,,w,,,,
+  ,,,H,,,,,,,,,,,,,
+  ,,,,,,,,,,,,,,,,,
+  ,,,,,,,,,,,,,,,,,
+  ,,,,,,,,,,,,,,,,,
+  ,,,,,,,,O,,,,,,,,
+  i,,,,,,,,,,,,,,,,
+  ,I,,,,,,,,,,,,,,,
+  ,,,,,,,,,,,,,,,,,
+  ,,,,,,,,,,,,,,,,,
+  ,,,Sx,,,,,,,xS,,,
+  ,,,,,,,,,,,,,,,,,
+  ~L,,,,,,,,,,,,,L~
+  ~~,,,,,,,,,,,,,~~

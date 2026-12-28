@@ -1,0 +1,22 @@
+# Ground types. `texture` picks one of the client's materials, `color` tints it.
+# speed: movement multiplier. grass: 0..1 density of 3D grass. hard: crisp tile edges (floors).
+# map: colour on the minimap.
+grass:        { texture: grass,  color: "#8fb558", map: "#5d8a3a", grass: 1 }
+meadow:       { texture: grass,  color: "#a9bb5a", map: "#7a9640", grass: 0.8 }
+forest_floor: { texture: grass,  color: "#6f8f49", map: "#43682f", grass: 0.55, speed: 0.95 }
+dry_grass:    { texture: grass,  color: "#c2ab62", map: "#a39250", grass: 0.5 }
+dirt:         { texture: dirt,   color: "#a07a55", map: "#7d6144" }
+path:         { texture: dirt,   color: "#c09a6c", map: "#b08d62", speed: 1.15 }
+sand:         { texture: sand,   color: "#e2c88f", map: "#d6bf85", speed: 0.9 }
+rock:         { texture: rock,   color: "#9a948c", map: "#7f7b76", speed: 0.95 }
+snow:         { texture: snow,   color: "#eef3f8", map: "#e6edf3", speed: 0.85 }
+swamp:        { texture: swamp,  color: "#6c7446", map: "#4c5634", grass: 0.45, speed: 0.75 }
+ash:          { texture: dirt,   color: "#5d5552", map: "#4a4442" }
+cobble:       { texture: cobble, color: "#b0a698", map: "#9c948a", speed: 1.2 }
+planks:       { texture: planks, color: "#a9794c", map: "#8a6340", speed: 1.15, hard: true }
+tiles:        { texture: tiles,  color: "#c9bfae", map: "#bdb4a4", speed: 1.15, hard: true }
+cave_floor:   { texture: cave,   color: "#8b7f74", map: "#6e645b" }
+crypt_floor:  { texture: tiles,  color: "#7c7f86", map: "#686b72" }
+ice_floor:    { texture: snow,   color: "#b8d6ea", map: "#a5c6dc" }
+water:        { texture: sand,   color: "#8f8a62", map: "#3f7596", water: true }
+cave_wall:    { texture: rock,   color: "#5a524c", map: "#1b1816", walkable: false }

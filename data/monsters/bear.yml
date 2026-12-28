@@ -1,0 +1,12 @@
+name: Bear
+look: { model: bear, scale: 1.1, colors: ["#5d4330", "#8f6d4c"] }
+health: 140
+experience: 75
+speed: 3.4
+armor: 6
+attacks:
+  - { kind: melee, every: 2.2, damage: [0, 38] }
+loot:
+  - { item: meat, chance: 90, count: [2, 4] }
+  - { item: bear_pelt, chance: 40 }
+voices: ["Groarr!"]

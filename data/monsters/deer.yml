@@ -1,0 +1,9 @@
+name: Deer
+look: { model: deer, scale: 1, colors: ["#a87a50", "#ead9bd"] }
+health: 30
+experience: 5
+speed: 4.4
+behaviour: { hostile: false, fleeBelowPercent: 100 }
+loot:
+  - { item: meat, chance: 90, count: [1, 3] }
+  - { item: antler, chance: 15 }

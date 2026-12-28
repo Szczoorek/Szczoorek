@@ -1,0 +1,15 @@
+name: Frost Wolf
+look: { model: wolf, scale: 1.15, colors: ["#cfdde8", "#ffffff"] }
+health: 150
+experience: 110
+speed: 4.4
+armor: 5
+resist: { ice: 80, fire: -20 }
+attacks:
+  - { kind: melee, every: 1.8, damage: [0, 38] }
+  - { kind: ranged, every: 6, chance: 60, range: 4, damage: [12, 28], element: ice, projectile: ice, condition: { type: freeze, seconds: 4, amount: 40 } }
+loot:
+  - { item: wolf_pelt, chance: 60, count: [1, 2] }
+  - { item: frost_shard, chance: 12 }
+  - { item: gold, chance: 60, count: [5, 40] }
+voices: ["Awoooo!"]

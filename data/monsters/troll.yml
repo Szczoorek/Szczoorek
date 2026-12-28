@@ -1,0 +1,15 @@
+name: Cave Troll
+look: { model: troll, scale: 1.3, colors: ["#6f8a86", "#5b4634", "#3f3a35"] }
+health: 230
+experience: 150
+speed: 3
+armor: 9
+attacks:
+  - { kind: melee, every: 2.4, damage: [0, 58] }
+loot:
+  - { item: gold, chance: 85, count: [15, 80] }
+  - { item: troll_tooth, chance: 30 }
+  - { item: meat, chance: 40, count: [1, 3] }
+  - { item: iron_mace, chance: 4 }
+  - { item: swift_boots, chance: 0.3 }
+voices: ["Hrum.", "Smash.", "Not sharing."]

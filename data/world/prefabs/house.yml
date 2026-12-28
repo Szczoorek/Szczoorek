@@ -1,0 +1,10 @@
+safe: true
+rows: |
+  ==+====+=
+  =b....k.=
+  =b..l...+
+  +....tc.=
+  =.r..tc.=
+  ==+=D=+==
+roofs:
+  - { x: 0, y: 0, w: 9, h: 6, style: gable, color: "#a3623a" }

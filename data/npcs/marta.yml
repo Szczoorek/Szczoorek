@@ -1,0 +1,12 @@
+name: Marta
+title: Innkeeper
+look: { model: human, outfit: { hair: "#a8482f", style: 2, shirt: "#7d8f5a", pants: "#6a4a3a", boots: "#3f2c1f" } }
+greet: Come in, {player}, before the draught does. Food, a chair, or a favour?
+bye: Mind the step.
+topics:
+  trade: { label: What's on the menu?, words: [food, buy, sell], text: "Everything fresh, except the cheese, which is better that way.", shop: true }
+  town: { label: Tell me about the town, text: "Alderwick? The temple is north of the square, Borin's smithy to the east, and Selene sells potions just south of him. Your storage chest is in the hall on the south side." }
+  rumours: { label: Any rumours?, text: "Goblins on the western road want a toll. The graveyard to the east is noisy. And there is smoke over the northern peaks that is not from a chimney." }
+sells: { meat: 6, bread: 7, cheese: 7 }
+buys: { rat_tail: 2, berries: 1, mushroom: 2 }
+voices: ["Stew's nearly done!", "Wipe your boots!"]

@@ -1,0 +1,9 @@
+name: Bat
+look: { model: bat, scale: 0.8, colors: ["#4d4048", "#8a5a5f"] }
+health: 28
+experience: 12
+speed: 4.4
+attacks:
+  - { kind: melee, every: 1.5, damage: [0, 9] }
+loot:
+  - { item: gold, chance: 50, count: [1, 8] }

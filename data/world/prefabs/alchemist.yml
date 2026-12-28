@@ -1,0 +1,14 @@
+safe: true
+legend:
+  "Z": { npc: selene, ground: planks }
+rows: |
+  ==+=D==+==
+  =kl.....k=
+  =k......k=
+  +..Z.....+
+  =.ooooo..=
+  =........=
+  =r..x..rr=
+  ===+==+===
+roofs:
+  - { x: 0, y: 0, w: 10, h: 8, style: pyramid, color: "#4f4a78" }

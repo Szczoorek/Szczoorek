@@ -1,0 +1,91 @@
+# Items. Icons are rendered from the same 3D `model` that lies on the ground.
+# slot: head neck body hand offhand legs feet ring. weapon: melee | distance | wand (implies slot: hand).
+# use: { health: [min, max], mana: [min, max], food: seconds, spell: spell_key, cooldown: seconds }
+# bonus: { health, mana, speed (percent), melee, distance, shielding, magic }
+
+gold: { name: gold coin, kind: money, model: coin, color: "#f0c24a", stack: true, weight: 0.01, value: 1 }
+
+# --- blades, axes, clubs
+rusty_dagger:   { weapon: melee, attack: 7, defense: 4, weight: 9, value: 4, model: dagger, color: "#a58b78" }
+short_sword:    { weapon: melee, attack: 11, defense: 9, weight: 32, value: 25, model: sword, color: "#c3c8cf" }
+hatchet:        { weapon: melee, attack: 13, defense: 6, weight: 35, value: 35, model: axe, color: "#b7bcc4" }
+iron_mace:      { weapon: melee, attack: 16, defense: 11, weight: 50, value: 110, level: 6, model: mace, color: "#9fa5ae" }
+long_sword:     { weapon: melee, attack: 20, defense: 15, weight: 48, value: 260, level: 10, model: sword, color: "#d5dae1", color2: "#7c3b32" }
+battle_axe:     { weapon: melee, attack: 27, defense: 8, weight: 65, value: 480, level: 15, twoHanded: true, attackSpeed: 0.95, model: axe, color: "#c9ced6", color2: "#3f3a38" }
+ember_blade:    { weapon: melee, attack: 31, defense: 20, weight: 46, value: 2400, level: 24, element: fire, light: 3, model: sword, color: "#ff8b4a", color2: "#3a2a28", description: The steel never cools. }
+
+# --- bows
+hunting_bow:    { weapon: distance, attack: 11, range: 6, twoHanded: true, weight: 25, value: 40, model: bow, color2: "#8a5f3c" }
+yew_bow:        { weapon: distance, attack: 19, range: 7, twoHanded: true, weight: 28, value: 320, level: 10, model: bow, color2: "#a3543a" }
+ranger_longbow: { weapon: distance, attack: 28, range: 7, twoHanded: true, weight: 31, value: 1500, level: 22, model: bow, color2: "#3f5a45", bonus: { distance: 3 } }
+
+# --- wands and staves
+apprentice_wand: { weapon: wand, attack: 9, range: 5, manaCost: 1, weight: 15, value: 30, element: energy, projectile: energy, vocations: [mage, druid], model: staff, color: "#8fb8ff" }
+frost_rod:       { weapon: wand, attack: 17, range: 5, manaCost: 2, weight: 18, value: 420, level: 10, element: ice, projectile: ice, vocations: [druid], model: staff, color: "#9fe3f5" }
+flame_staff:     { weapon: wand, attack: 18, range: 5, manaCost: 2, weight: 20, value: 440, level: 10, element: fire, projectile: fire, vocations: [mage], model: staff, color: "#ff8a4c" }
+storm_staff:     { weapon: wand, attack: 30, range: 6, manaCost: 4, weight: 24, value: 2200, level: 24, element: energy, projectile: energy, vocations: [mage, druid], model: staff, color: "#c79bff", bonus: { magic: 2 } }
+
+# --- shields
+wooden_shield:  { slot: offhand, defense: 14, weight: 35, value: 15, model: shield, color: "#96683f", color2: "#b5b9bf" }
+iron_shield:    { slot: offhand, defense: 22, weight: 55, value: 160, level: 8, model: shield, color: "#7f8894", color2: "#c7a34c" }
+tower_shield:   { slot: offhand, defense: 31, weight: 70, value: 900, level: 20, model: shield, color: "#3f5f86", color2: "#d9dde3" }
+spellbook:      { slot: offhand, defense: 8, weight: 12, value: 250, level: 8, vocations: [mage, druid], bonus: { magic: 1, mana: 30 }, model: book, color: "#5b3f7a", color2: "#e2c77c" }
+
+# --- armour
+leather_cap:    { slot: head, armor: 1, weight: 12, value: 8, model: cap, color: "#8a6242" }
+iron_helmet:    { slot: head, armor: 4, weight: 32, value: 120, level: 6, model: helmet, color: "#a9afb8" }
+horned_helmet:  { slot: head, armor: 7, weight: 40, value: 1100, level: 20, model: horned_helmet, color: "#8a7f78", color2: "#e6dcc3" }
+wizard_hat:     { slot: head, armor: 2, weight: 9, value: 140, level: 6, vocations: [mage, druid], bonus: { magic: 1 }, model: hat, color: "#4b4a8c", color2: "#e2c77c" }
+traveler_shirt: { slot: body, armor: 1, weight: 10, value: 4, model: robe, color: "#7d6a4c" }
+leather_armor:  { slot: body, armor: 4, weight: 50, value: 35, model: armor, color: "#8a6242", color2: "#6a482f" }
+chain_mail:     { slot: body, armor: 8, weight: 95, value: 220, level: 8, model: armor, color: "#9aa1ab", color2: "#6f757f" }
+plate_armor:    { slot: body, armor: 13, weight: 120, value: 1200, level: 18, vocations: [knight, ranger], model: armor, color: "#c4cad3", color2: "#b08d45" }
+ember_robe:     { slot: body, armor: 9, weight: 40, value: 1300, level: 18, vocations: [mage, druid], bonus: { magic: 2, mana: 60 }, model: robe, color: "#9c3a2c", color2: "#e8b55a" }
+leather_legs:   { slot: legs, armor: 1, weight: 18, value: 10, model: legs, color: "#7d5a3e" }
+chain_legs:     { slot: legs, armor: 4, weight: 35, value: 130, level: 8, model: legs, color: "#8f96a0" }
+plate_legs:     { slot: legs, armor: 7, weight: 50, value: 900, level: 18, model: legs, color: "#c4cad3" }
+leather_boots:  { slot: feet, armor: 1, weight: 9, value: 6, model: boots, color: "#6e4c33" }
+swift_boots:    { slot: feet, armor: 1, weight: 8, value: 1800, level: 15, bonus: { speed: 12 }, model: boots, color: "#4f8f7f", color2: "#e2c77c", description: They seem to know where you are going. }
+
+# --- jewellery
+bone_necklace:  { slot: neck, armor: 1, weight: 3, value: 60, model: amulet, color: "#e0d6c0" }
+wolf_pendant:   { slot: neck, armor: 2, weight: 3, value: 300, level: 8, bonus: { melee: 1, distance: 1 }, model: amulet, color: "#aeb8c4" }
+ring_of_vigor:  { slot: ring, weight: 1, value: 400, level: 8, bonus: { health: 40 }, model: ring, color: "#d9574a" }
+ring_of_focus:  { slot: ring, weight: 1, value: 400, level: 8, bonus: { mana: 50 }, model: ring, color: "#5a86e0" }
+bone_crown:     { slot: head, armor: 8, weight: 20, value: 5000, level: 20, bonus: { magic: 2, melee: 2, distance: 2 }, model: crown, color: "#e8dfc8", color2: "#7fd0a8", description: It hums when nobody is listening. }
+
+# --- potions and runes
+health_potion:   { kind: potion, model: potion, color: "#d8413a", stack: true, weight: 1.8, value: 45, use: { health: [70, 110], cooldown: 1 } }
+mana_potion:     { kind: potion, model: potion, color: "#3f74dc", stack: true, weight: 1.8, value: 50, use: { mana: [60, 90], cooldown: 1 } }
+great_health_potion: { kind: potion, model: flask, color: "#e0463e", stack: true, weight: 2.5, value: 160, level: 15, use: { health: [220, 320], cooldown: 1 } }
+great_mana_potion:   { kind: potion, model: flask, color: "#4a7fe8", stack: true, weight: 2.5, value: 170, level: 15, use: { mana: [170, 240], cooldown: 1 } }
+fire_rune:       { kind: rune, model: rune, color: "#ff7a3c", stack: true, weight: 0.5, value: 40, level: 5, use: { spell: rune_fireball } }
+healing_rune:    { kind: rune, model: rune, color: "#7fe08a", stack: true, weight: 0.5, value: 45, use: { spell: rune_healing } }
+
+# --- food
+meat:       { kind: food, stack: true, weight: 5, value: 4, color: "#b8574a", color2: "#eadfc8", use: { food: 180 } }
+bread:      { kind: food, stack: true, weight: 3, value: 5, color: "#c98f4e", use: { food: 150 } }
+cheese:     { kind: food, stack: true, weight: 3, value: 5, color: "#f0c850", use: { food: 120 } }
+berries:    { kind: food, model: berries, stack: true, weight: 0.4, value: 1, color: "#c23b52", use: { food: 25 } }
+mushroom:   { kind: food, stack: true, weight: 0.5, value: 3, color: "#b9553f", color2: "#e6d9bf", use: { food: 60 } }
+
+# --- trophies and quest items
+rat_tail:     { kind: trophy, model: tail, stack: true, weight: 0.5, value: 3, color: "#c98a86" }
+wolf_pelt:    { kind: trophy, model: hide, stack: true, weight: 6, value: 14, color: "#8a8784" }
+bear_pelt:    { kind: trophy, model: hide, stack: true, weight: 10, value: 40, color: "#6a4a33" }
+antler:       { kind: trophy, model: fang, stack: true, weight: 3, value: 10, color: "#d8c7a4" }
+spider_silk:  { kind: trophy, model: web, stack: true, weight: 0.3, value: 16, color: "#e6e9ec" }
+slime_core:   { kind: trophy, model: gem, stack: true, weight: 1, value: 9, color: "#8fd05a" }
+goblin_ear:   { kind: trophy, model: tail, stack: true, weight: 0.3, value: 9, color: "#7d9a4a" }
+bone:         { kind: trophy, stack: true, weight: 4, value: 5, color: "#e2d8c2" }
+troll_tooth:  { kind: trophy, model: fang, stack: true, weight: 1, value: 28, color: "#e8dcb8" }
+bandit_seal:  { kind: trophy, model: coin, stack: true, weight: 0.2, value: 18, color: "#8f4a40" }
+ectoplasm:    { kind: trophy, model: gem, stack: true, weight: 0.2, value: 45, color: "#b0f0e0" }
+golem_heart:  { kind: trophy, model: gem, stack: true, weight: 6, value: 120, color: "#ffb25a" }
+frost_shard:  { kind: trophy, model: gem, stack: true, weight: 1, value: 60, color: "#a8e4fa" }
+dragon_scale: { kind: trophy, model: hide, stack: true, weight: 5, value: 260, color: "#a83a2c" }
+ruby:         { kind: gem, model: gem, stack: true, weight: 0.3, value: 200, color: "#e03a4a" }
+sapphire:     { kind: gem, model: gem, stack: true, weight: 0.3, value: 200, color: "#3a6ae0" }
+
+# --- scripted (see data/scripts/items.js)
+homeward_stone: { model: rune, color: "#f2e6a8", weight: 1, value: 80, stack: true, description: Takes you back to the temple. Not during a fight. }

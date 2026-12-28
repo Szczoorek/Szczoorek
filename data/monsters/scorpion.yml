@@ -1,0 +1,11 @@
+name: Sand Scorpion
+look: { model: scorpion, scale: 1, colors: ["#c08a4a", "#5a3a28"] }
+health: 95
+experience: 60
+speed: 3.4
+armor: 7
+attacks:
+  - { kind: melee, damage: [0, 26], condition: { type: poison, seconds: 10, every: 2, amount: 6 } }
+loot:
+  - { item: gold, chance: 70, count: [5, 30] }
+  - { item: sapphire, chance: 1 }

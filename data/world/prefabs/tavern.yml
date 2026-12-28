@@ -1,0 +1,16 @@
+safe: true
+legend:
+  "M": { npc: marta, ground: planks }
+rows: |
+  ==+===D===+===
+  =.....l.....r=
+  +.tc....ct..r=
+  =.tc....ct...=
+  =............+
+  +....ooooo...=
+  =c...M...o..k=
+  =t.......o..k=
+  =c..rr...ol..=
+  ===+===+======
+roofs:
+  - { x: 0, y: 0, w: 14, h: 10, style: gable, color: "#9a5a34" }

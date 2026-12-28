@@ -1,0 +1,15 @@
+name: Giant Spider
+look: { model: spider, scale: 1.9, colors: ["#2f2a30", "#b0413a"] }
+health: 620
+experience: 700
+speed: 4
+armor: 14
+summons: { monster: spider, max: 2, every: 12 }
+attacks:
+  - { kind: melee, damage: [0, 95], condition: { type: poison, seconds: 12, every: 2, amount: 12 } }
+  - { kind: ranged, every: 5, chance: 50, range: 6, damage: [30, 60], element: earth, projectile: earth, condition: { type: slow, seconds: 4, amount: 50 } }
+loot:
+  - { item: gold, chance: 100, count: [40, 160] }
+  - { item: spider_silk, chance: 90, count: [1, 4] }
+  - { item: plate_legs, chance: 4 }
+  - { item: yew_bow, chance: 5 }

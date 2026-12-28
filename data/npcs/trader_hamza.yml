@@ -1,0 +1,9 @@
+name: Hamza
+title: Travelling trader
+look: { model: human, outfit: { hair: "#2a2320", style: 1, skin: "#a86f4a", shirt: "#b8763a", pants: "#6a3f34", boots: "#4a3222" } }
+greet: My friend {player}! You look like someone who owns too many things.
+topics:
+  trade: { label: Let us trade, words: [buy, sell], text: "I buy what others step over.", shop: true }
+sells: { health_potion: 50, mana_potion: 55, meat: 8, homeward_stone: 85, ring_of_vigor: 1400, ring_of_focus: 1400, bone_necklace: 180 }
+buys: { bandit_seal: 14, goblin_ear: 6, antler: 7, bone: 3, wolf_pelt: 11, bone_necklace: 35, wolf_pendant: 160, ring_of_vigor: 220, ring_of_focus: 220, swift_boots: 900, ruby: 190, sapphire: 190, troll_tooth: 22 }
+voices: ["Fair prices! Mostly fair!"]

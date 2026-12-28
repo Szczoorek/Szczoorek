@@ -1,0 +1,57 @@
+# Quests appear as topics when talking to `npc`. Goals: kill and/or collect. requires: another quest's key.
+# {player}, {level} and {vocation} are filled in.
+cellar_rats:
+  name: Rats Under the Mill
+  npc: marta
+  kill: { rat: 8 }
+  offer: Rats got into the old cellars north-east of the square, and then into my flour. Clear out eight of them and supper is on me.
+  progress: Still hearing squeaking down there. Eight, I said.
+  done: Quiet at last. Here, you have earned this.
+  reward: { experience: 150, gold: 60, items: { cheese: 5, health_potion: 3 } }
+wolf_pelts:
+  name: Winter Is Coming Early
+  npc: borin
+  requires: cellar_rats
+  collect: { wolf_pelt: 5 }
+  offer: My apprentice sleeps in the forge to stay warm. Bring me five wolf pelts and I will make them a proper blanket. The packs keep to the woods outside town.
+  progress: Five pelts, {player}. The kid is wearing an oven mitt as a hat.
+  done: Good thick fur. Take this shield, I made it on a good day.
+  reward: { experience: 500, gold: 100, items: { iron_shield: 1 } }
+goblin_trouble:
+  name: The Goblin Toll
+  npc: captain_ilse
+  kill: { goblin: 12, goblin_chief: 1 }
+  level: 5
+  offer: Goblins have set up a toll on the western road. They take everything and give no receipt. Thin them out, and bring down their chief while you are at it.
+  progress: The road is not safe yet. Twelve goblins and the chief.
+  done: Traders are already moving again. The town owes you, {player}.
+  reward: { experience: 1500, gold: 300, items: { iron_helmet: 1, chain_mail: 1 } }
+silk_order:
+  name: A Delicate Order
+  npc: selene
+  level: 6
+  collect: { spider_silk: 6, mushroom: 4 }
+  repeat: true
+  offer: Spider silk filters a potion better than any cloth. Six threads and four mushrooms, please. I will always need more.
+  progress: Six silk, four mushrooms. Mind the owners of the silk.
+  done: Wonderful, and hardly sticky at all.
+  reward: { experience: 700, gold: 120, items: { great_health_potion: 2, great_mana_potion: 2 } }
+restless_dead:
+  name: Restless Dead
+  npc: brother_anselm
+  level: 10
+  kill: { skeleton: 20, bone_lord: 1 }
+  offer: The dead beneath the old graveyard have stopped resting. Something down there wears a crown and gives them orders. Lay it down, and as many of its servants as you can.
+  progress: I still hear them at night. Go down through the graveyard east of town.
+  done: The bells sound different today. Lighter. Take this, with our thanks.
+  reward: { experience: 9000, gold: 800, items: { ring_of_vigor: 1 } }
+dragon_slayer:
+  name: Smoke Over the Peaks
+  npc: captain_ilse
+  requires: goblin_trouble
+  level: 20
+  kill: { ember_dragon: 1 }
+  offer: There is a dragon in the northern mountains. I will not pretend this is a fair request. Bring friends.
+  progress: If you can still smell smoke, it is still alive.
+  done: You did it. You actually did it. Nobody is going to believe me at the garrison.
+  reward: { experience: 60000, gold: 5000, items: { swift_boots: 1 } }

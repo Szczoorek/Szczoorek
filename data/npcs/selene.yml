@@ -1,0 +1,10 @@
+name: Selene
+title: Alchemist
+look: { model: human, outfit: { hair: "#4a4a8c", style: 3, skin: "#d9a98a", shirt: "#5b3f7a", pants: "#3f3558", boots: "#2b2430" }, wear: { head: wizard_hat } }
+greet: Don't touch the green one, {player}. What can I pour for you?
+topics:
+  trade: { label: Potions and magic, words: [buy, sell, potion, rune], text: "Red mends you, blue wakes up your magic. Please do not mix them.", shop: true }
+  magic: { label: How do spells work?, text: "Say the words out loud, or use your hotbar. Magic grows every time you spend mana." }
+sells: { health_potion: 45, mana_potion: 50, great_health_potion: 160, great_mana_potion: 170, fire_rune: 40, healing_rune: 45, homeward_stone: 80, apprentice_wand: 45, frost_rod: 750, flame_staff: 780, wizard_hat: 260, spellbook: 460 }
+buys: { slime_core: 7, spider_silk: 12, ectoplasm: 36, frost_shard: 48, mushroom: 3, apprentice_wand: 12, frost_rod: 210, flame_staff: 220, storm_staff: 1100, wizard_hat: 70, spellbook: 125, ember_robe: 650, ruby: 180, sapphire: 180 }
+voices: ["That was supposed to be blue...", "Hmm. More mushroom."]

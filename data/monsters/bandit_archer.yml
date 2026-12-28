@@ -1,0 +1,15 @@
+name: Bandit Archer
+look: { model: human, outfit: { hair: "#8a5a36", style: 2, shirt: "#4a4a3a", pants: "#3f352b", boots: "#2b211b" }, wear: { hand: hunting_bow, head: leather_cap } }
+health: 95
+experience: 85
+speed: 3.8
+armor: 4
+behaviour: { keepDistance: 5 }
+attacks:
+  - { kind: ranged, every: 2, range: 6, damage: [0, 30], projectile: arrow }
+loot:
+  - { item: gold, chance: 90, count: [10, 50] }
+  - { item: bandit_seal, chance: 30 }
+  - { item: hunting_bow, chance: 5 }
+  - { item: yew_bow, chance: 0.8 }
+voices: ["Hold still, will you?"]

@@ -1,0 +1,25 @@
+# Prefabs are drawn as text. Each character is a glyph from the legend here or in world.yml; a space keeps the terrain.
+safe: true
+legend:
+  "s": { ground: tiles, start: true }            # new and fallen players appear here
+  "A": { object: altar, ground: tiles }
+  "P": { npc: brother_anselm, ground: tiles }
+  "B": { object: banner, ground: tiles }
+  "e": { object: bookshelf, ground: tiles }
+  "D": { object: door_open, ground: tiles }
+rows: |
+  ###%##%##%##%##
+  #B___________B#
+  #_____PA______#
+  %__p_______p__%
+  #_____________#
+  #e_p___s___p_e#
+  #e___________e#
+  %__p_______p__%
+  #_____________#
+  #B___________B#
+  ###%###D###%###
+  ~~L,,,,,,,,,L~~
+  ~~~~~,,,,,~~~~~
+roofs:
+  - { x: 0, y: 0, w: 15, h: 11, style: gable, color: "#7a3f34" }

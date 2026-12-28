@@ -1,0 +1,13 @@
+legend:
+  "X": { object: boulder }
+  "R": { object: rock }
+  "d": { ground: rock }
+  ">": { object: stairs_down, ground: rock, stairs: true }
+rows: |
+  XX~XXX~XX
+  XXdddddXX
+  ~XdddddX~
+  Xddd>ddd~
+  XddddddRX
+  ~RdddddX~
+  ~~~ddd~~~

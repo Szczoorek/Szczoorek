@@ -1,0 +1,16 @@
+name: Bandit
+look: { model: human, outfit: { hair: "#2f2620", style: 1, shirt: "#5a3a34", pants: "#3f3a38", boots: "#2b211b" }, wear: { hand: short_sword, body: leather_armor, head: leather_cap } }
+health: 120
+experience: 80
+speed: 3.8
+armor: 6
+defense: 6
+attacks:
+  - { kind: melee, damage: [0, 32] }
+loot:
+  - { item: gold, chance: 90, count: [10, 55] }
+  - { item: bandit_seal, chance: 30 }
+  - { item: short_sword, chance: 6 }
+  - { item: chain_legs, chance: 2.5 }
+  - { item: health_potion, chance: 12 }
+voices: ["Your bag or your life!", "Easy money."]

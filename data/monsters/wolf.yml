@@ -1,0 +1,13 @@
+name: Wolf
+look: { model: wolf, scale: 1, colors: ["#7f7b78", "#c9c2b8"] }
+health: 60
+experience: 30
+speed: 4
+armor: 2
+attacks:
+  - { kind: melee, every: 1.8, damage: [0, 17] }
+loot:
+  - { item: meat, chance: 50 }
+  - { item: wolf_pelt, chance: 45 }
+  - { item: wolf_pendant, chance: 0.6 }
+voices: ["Grrr...", "Awoooo!"]

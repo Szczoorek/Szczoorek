@@ -1,0 +1,10 @@
+name: Forest Spider
+look: { model: spider, scale: 0.9, colors: ["#5a4a3f", "#a8743f"] }
+health: 65
+experience: 34
+speed: 3.6
+attacks:
+  - { kind: melee, damage: [0, 15], condition: { type: poison, seconds: 8, every: 2, amount: 3 } }
+loot:
+  - { item: gold, chance: 60, count: [3, 18] }
+  - { item: spider_silk, chance: 45 }

@@ -1,0 +1,16 @@
+legend:
+  "g": { monster: bandit, respawn: 60, ground: dirt }
+  "a": { monster: bandit_archer, respawn: 60, ground: dirt }
+  "x": { object: crate, ground: dirt }
+  "r": { object: barrel, ground: dirt }
+rows: |
+  ~~fffff~~dd~fffff~
+  ~fTddddddddddddTdf
+  ~fdddgddddddaddddf
+  ffdxxdddddddddddd~
+  fTdxddddFFddddgdTf
+  fdddddddFFddddddd~
+  ~dagddddddddddrrdf
+  ffdddddddddgdddrdf
+  ~fTdddTdddddTddddf
+  ~fffffff~fffffff~~

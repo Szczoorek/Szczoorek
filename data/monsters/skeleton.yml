@@ -1,0 +1,15 @@
+name: Skeleton
+look: { model: skeleton, colors: ["#ddd2ba", "#3a3230"], wear: { hand: short_sword, offhand: wooden_shield } }
+health: 110
+experience: 70
+speed: 3.2
+armor: 5
+blood: hit
+resist: { death: 100, earth: 60, holy: -40, ice: 20 }
+attacks:
+  - { kind: melee, damage: [0, 30] }
+loot:
+  - { item: gold, chance: 70, count: [5, 45] }
+  - { item: bone, chance: 50, count: [1, 2] }
+  - { item: short_sword, chance: 5 }
+  - { item: iron_helmet, chance: 1.5 }

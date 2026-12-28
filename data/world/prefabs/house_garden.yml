@@ -1,0 +1,13 @@
+safe: true
+legend:
+  "g": { object: flowers }
+  "u": { object: berry_bush }
+rows: |
+  ==+====+=ffffff
+  =b....k.=gg~~uf
+  =b..l...+~~~~~f
+  +....tc.=~h~g~f
+  =.r..tc.Dg~~~uf
+  ==+===+==fff~ff
+roofs:
+  - { x: 0, y: 0, w: 9, h: 6, style: gable, color: "#8a4a32" }

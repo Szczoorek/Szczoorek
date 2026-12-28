@@ -1,0 +1,19 @@
+safe: true
+legend:
+  "N": { npc: borin, ground: cobble }
+  "a": { object: anvil, ground: cobble }
+  "G": { object: forge, ground: cobble }
+  "x": { object: crate, ground: cobble }
+  "r": { object: barrel, ground: cobble }
+  "D": { object: door_closed, ground: cobble }
+rows: |
+  ###%###%###
+  #GG,,,,,xx#
+  #,,,a,,,,x#
+  %,,N,,,,,,%
+  #,,,,,,,,,#
+  #r,,,,,,,,#
+  #r,,,,,,,,#
+  ###%#D#%###
+roofs:
+  - { x: 0, y: 0, w: 11, h: 8, style: gable, color: "#5d5a60" }

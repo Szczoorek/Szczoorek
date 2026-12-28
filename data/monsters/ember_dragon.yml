@@ -1,0 +1,24 @@
+name: Ember Dragon
+boss: true
+look: { model: dragon, scale: 1.35, colors: ["#a8382a", "#e8a85a"] }
+health: 6500
+experience: 14000
+speed: 4
+armor: 34
+defense: 20
+resist: { fire: 100, earth: 40, ice: -20, energy: 20 }
+summons: { monster: fire_imp, max: 3, every: 12 }
+attacks:
+  - { kind: melee, damage: [30, 230] }
+  - { kind: ranged, every: 4, chance: 80, range: 6, damage: [90, 200], element: fire, area: { shape: wave, size: 7 }, condition: { type: burn, seconds: 8, every: 2, amount: 15 } }
+  - { kind: ranged, every: 6, chance: 70, range: 7, damage: [70, 160], element: fire, projectile: fire, area: { shape: circle, size: 3 } }
+  - { kind: heal, every: 8, chance: 40, damage: [150, 300] }
+loot:
+  - { item: gold, chance: 100, count: [1500, 4000] }
+  - { item: dragon_scale, chance: 100, count: [2, 6] }
+  - { item: ember_blade, chance: 25 }
+  - { item: ember_robe, chance: 25 }
+  - { item: storm_staff, chance: 15 }
+  - { item: ranger_longbow, chance: 15 }
+  - { item: ruby, chance: 100, count: [2, 6] }
+voices: ["You smell of roads and courage.", "BURN."]

@@ -1,0 +1,17 @@
+name: Fire Imp
+look: { model: goblin, scale: 0.8, colors: ["#d9552f", "#4a2a26", "#2e1c1a"] }
+health: 190
+experience: 190
+speed: 4.4
+armor: 6
+blood: fire
+resist: { fire: 100, ice: -30 }
+behaviour: { keepDistance: 3 }
+attacks:
+  - { kind: ranged, every: 1.8, range: 6, damage: [10, 45], element: fire, projectile: fire }
+  - { kind: ranged, every: 6, chance: 50, range: 5, damage: [15, 45], element: fire, area: { shape: wave, size: 4 }, condition: { type: burn, seconds: 6, every: 2, amount: 6 } }
+loot:
+  - { item: gold, chance: 90, count: [20, 90] }
+  - { item: fire_rune, chance: 25, count: [1, 4] }
+  - { item: flame_staff, chance: 2.5 }
+voices: ["Hot hot hot!", "Hehehe!"]

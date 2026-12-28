@@ -1,0 +1,22 @@
+legend:
+  "m": { object: gravestone, ground: forest_floor }
+  "X": { object: tree_dead, ground: forest_floor }
+  "u": { object: statue, ground: cobble }
+  "z": { monster: skeleton, respawn: 60, ground: forest_floor }
+  "R": { object: wall_ruin, ground: cobble }
+  "'": { ground: forest_floor }
+  "L": { object: lamp_post, ground: cobble }
+rows: |
+  RR'RRRRRR'RRRRRRRRR
+  R'X''''''''''RRR,RR
+  R''m'm'm'm'm'R,,,,R
+  R''''''z'''''R,,>,R
+  R''m'm'm'm'm'R,,,,R
+  R''''''''''''',,,RR
+  ,,,,,,,,,,,,,,,,,,R
+  ,,,,,,u,,,,,u,,,,'R
+  L''m'm'm'm'm'm'm''R
+  R'''''z''''''''z''R
+  R''m'm'm'm'm'm'm''R
+  R'X'''''''''''''X'R
+  RRRR'RRRRRRR'RRRRRR

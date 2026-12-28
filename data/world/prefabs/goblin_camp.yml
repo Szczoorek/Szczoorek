@@ -1,0 +1,20 @@
+legend:
+  "g": { monster: goblin, respawn: 45, ground: dirt }
+  "S": { monster: goblin_shaman, respawn: 70, ground: dirt }
+  "K": { monster: goblin_chief, respawn: 300, ground: dirt }
+  "x": { object: crate, ground: dirt }
+  "B": { object: banner, ground: dirt }
+  "o": { object: bones, ground: dirt }
+rows: |
+  ff~ffffffffffff~ff~~
+  f~TdddddTddddTdddf~~
+  ~dddgddddddddddddf~~
+  fdxxdddddgddoddgdf~~
+  fdxdddddddddddddddB~
+  fdddddddFFdddddddddd
+  fTddKdddFFddddgddddd
+  fdddddddddddddddddB~
+  fdddSddoddddgddddf~~
+  ~ddddddddddddddTdf~~
+  f~TdddTddddTdddddf~~
+  fff~ffffffffff~fff~~

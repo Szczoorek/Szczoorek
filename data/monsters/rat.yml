@@ -1,0 +1,13 @@
+# The simplest possible monster: copy this file to make your own.
+name: Rat
+look: { model: rat, scale: 0.8, colors: ["#8a7466", "#d9a59c"] }
+health: 22
+experience: 8
+speed: 3
+attacks:
+  - { kind: melee, damage: [0, 8] }
+loot:
+  - { item: gold, chance: 80, count: [1, 6] }
+  - { item: cheese, chance: 25 }
+  - { item: rat_tail, chance: 30 }
+voices: ["Squeak!", "Skreee"]

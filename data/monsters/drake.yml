@@ -1,0 +1,16 @@
+name: Ridge Drake
+look: { model: dragon, scale: 0.75, colors: ["#5f7a4a", "#cdb47a"] }
+health: 950
+experience: 1000
+speed: 3.6
+armor: 20
+resist: { fire: 60, earth: 40, ice: -15 }
+attacks:
+  - { kind: melee, damage: [0, 120] }
+  - { kind: ranged, every: 5, chance: 70, range: 5, damage: [50, 120], element: fire, area: { shape: wave, size: 5 } }
+loot:
+  - { item: gold, chance: 100, count: [60, 240] }
+  - { item: dragon_scale, chance: 20 }
+  - { item: long_sword, chance: 12 }
+  - { item: plate_armor, chance: 2 }
+  - { item: great_health_potion, chance: 30, count: [1, 3] }
