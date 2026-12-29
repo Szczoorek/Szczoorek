@@ -18,3 +18,9 @@ test('a notch in the dam washes out and floods the basin', () => {
   const h0 = S.heightAt(-26.3, -14), v0 = basin(); run(1500);
   assert.ok(basin() > v0 + 25, `basin gained ${(basin() - v0).toFixed(1)} m3`); assert.ok(S.heightAt(-26.3, -14) < h0 - 0.25, 'the current did not erode the notch');
 });
+
+test('left alone, the pond keeps its water and its drums stay by the bank', () => {
+  const { s, run } = site({ machines: false }), lvl = () => s.water.level(-27, -29), l0 = lvl(), d = s.props.filter(p => p.kind === 'barrel').slice(6), at = d.map(b => b.pos.clone());
+  run(60 * 60); assert.ok(Math.abs(lvl() - l0) < 0.06, `level moved ${(lvl() - l0).toFixed(3)} m`); assert.equal(Math.round(s.jobs?.[1]?.v?.() ?? 0), 0);
+  d.forEach((b, i) => { const m = b.pos.distanceTo(at[i]); assert.ok(b.wetness > 0 && m < 3, `drum drifted ${m.toFixed(1)} m`); });
+});

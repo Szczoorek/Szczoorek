@@ -6,7 +6,7 @@ A 3D heavy-equipment simulator for the browser. Drive an excavator, dump truck, 
 
 ```
 npm start        # then open http://localhost:8080
-npm test         # physics checks, about 15 seconds
+npm test         # physics checks, about 30 seconds
 ```
 
 There is nothing to install or build: plain ES modules, with Three.js in `vendor/`. It needs a browser with WebGL 2 and Node 20 or newer for the server and tests.
@@ -34,6 +34,9 @@ Drag to look and scroll to zoom. Gamepads and touch screens work too.
 - **Water** (`js/water.js`): shallow-water equations (local inertial form) with Manning friction. Fast flow erodes the bed, carries silt and drops it where it slows, so a small notch in the dam becomes a breach.
 - **Falling material** (`js/grains.js`, `js/container.js`): soil and water in the air are parcels with real volume. Loads in buckets and bodies slide as the container tilts or accelerates, and spill over the edges.
 - **Machines** (`js/machine.js`, `js/machines.js`): rigid chassis on wheels or tracks with traction from soil shear strength, jointed arms driven by force-limited hydraulics, and digging resistance from the soil in front of the cutting edge. The weight of a load shifts the balance, so machines can tip.
-- **Loose objects** (`js/rigid.js`): rocks, logs, barrels, cones and crates collide, float or sink by buoyancy.
+- **Collisions** (`js/shapes.js`, `js/rigid.js`): every machine is built from solid boxes and cylinders that follow its moving arms, so a bucket can press on, push or hook another machine. Arms feel the contact and stall against it.
+- **Loose objects** (`js/rigid.js`): rocks, logs, barrels, cones and crates collide, ride in buckets, and float or sink by buoyancy.
+
+Machines left alone hold their parking brake. The excavator's bucket stops curling when a load is level, and wheeled loaders slow down while their arms are up.
 
 Soil and water volumes are conserved, and the tests check that.

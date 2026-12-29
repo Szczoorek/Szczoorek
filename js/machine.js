@@ -8,12 +8,13 @@
 //  - Tools feel soil resistance. The force goes into the chassis, and cylinders
 //    slow down and stall when it exceeds what they can deliver.
 import { Vector3, Matrix4, Matrix3, Quaternion } from '../vendor/three.module.min.js';
-import { Body } from './rigid.js';
+import { Body, FENCE } from './rigid.js';
+import { Shape } from './shapes.js';
 import { DX, CELL, N } from './soil.js';
 import { clamp, lerp } from './noise.js';
 
 const V = () => new Vector3();
-const a = V(), b = V(), c = V(), d = V(), f = V(), p = V(), up = V(), fwd = V(), lat = V(), nr = V(), t1 = V(), t2 = V();
+const a = V(), b = V(), c = V(), d = V(), f = V(), p = V(), up = V(), fwd = V(), lat = V(), nr = V(), t1 = V(), t2 = V(), e1 = V(), e2 = V(), e3 = V(), h1 = V(), h2 = V();
 const m4 = new Matrix4(), I3 = new Matrix3(), AX = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) }, ONE = new Vector3(1, 1, 1), Q = new Quaternion();
 const sgn = x => x < 0 ? -1 : 1;
 
@@ -21,14 +22,17 @@ export class Machine {
   constructor(spec, world, x, z, yaw = 0) {
     this.spec = spec; this.world = world; this.name = spec.name; this.on = false; this.assist = true;
     this.in = {};                             // axis values -1..1 written by the player
-    this.links = spec.links.map((l, i) => ({ ...l, i, parent: l.parent ?? -1, local: new Matrix4(), world: new Matrix4(), q: l.q0 ?? 0, qd: 0, load: 0, comV: new Vector3(...(l.com || [0, 0, 0])) }));
+    this.links = spec.links.map((l, i) => ({ ...l, i, parent: l.parent ?? -1, local: new Matrix4(), world: new Matrix4(), q: l.q0 ?? 0, qd: 0, load: 0, ext: 0, push: 0, prevL: new Matrix4(), comV: new Vector3(...(l.com || [0, 0, 0])) }));
+    for (const l of this.links) l.machine = this;
     this.by = Object.fromEntries(this.links.map(l => [l.id, l]));
     this.units = spec.units.map(u => ({ ...u, lk: this.by[u.link || 'chassis'], pv: new Vector3(...u.p), w: 0, rot: 0, jx: 0, jy: 0, N: 0, pen: 0, slip: 0, travel: 9, steer: 0, contact: V(), pos: V() }));
     this.track = [{ v: 0, s: 0 }, { v: 0, s: 0 }];
-    this.colliders = (spec.colliders || []).map(k => ({ lk: this.by[k[0]], lp: new Vector3(k[1], k[2], k[3]), old: null, s: { p: V(), r: k[4], ground: k[5] !== 'tool' && k[5] !== 'wheel', mv: V(), dry: k[5] === 'dry' } }));
+    // Spheres only float the machine; solid shapes do all the touching.
+    this.colliders = (spec.colliders || []).map(k => ({ lk: this.by[k[0]], lp: new Vector3(k[1], k[2], k[3]), s: { p: V(), r: k[4], dry: k[5] === 'dry' } }));
     const y = Math.max(...spec.units.map(u => { a.set(...u.p).applyAxisAngle(AX.y, yaw); return world.soil.heightAt(x + a.x, z + a.z); }));
-    this.body = world.add(new Body({ pos: new Vector3(x, y + 0.03, z), quat: new Quaternion().setFromAxisAngle(AX.y, yaw), mass: 1, spheres: this.colliders.map(k => k.s), mu: 0.35, roll: 0, type: 'machine' }));
-    this.body.machine = this; this.com = V(); this.origin = new Vector3(x, y + 0.03, z); this.frame = new Matrix4();
+    this.body = world.add(new Body({ pos: new Vector3(x, y + 0.03, z), quat: new Quaternion().setFromAxisAngle(AX.y, yaw), mass: 1, spheres: this.colliders.map(k => k.s), shapes: (spec.shapes || []).map(q => { const s = new Shape(...q.s); s.lk = this.by[q.link]; if (q.track !== undefined) s.track = q.track; return s; }), mu: 0.35, roll: 0, type: 'machine' }));
+    this.body.machine = this; this.asleep = false; this.rest = 0; this.restM = 0; this.pdt = 1 / 120;
+    for (const s of this.body.shapes) { let l = s.lk; s.moves = false; while (l) { if (l.axis) s.moves = true; l = l.parent === -1 ? null : this.link(l.parent); } s.area = s.type === 0 ? 8 * (s.h[0] * s.h[1] + s.h[1] * s.h[2] + s.h[0] * s.h[2]) / s.pts.p.length : 0; if (s.wheel && s.type === 1) s.unit = this.units.reduce((a, b) => { const d = u => u.lk === s.lk ? u.pv.distanceTo(t1.setFromMatrixPosition(s.lm)) : 99; return d(b) < d(a) ? b : a; }); } this.com = V(); this.origin = new Vector3(x, y + 0.03, z); this.frame = new Matrix4();
     let vol = 0; for (const k of this.colliders) vol += 4.19 * k.s.r ** 3; this.body.solid = Math.min(0.9, (spec.mass / (spec.density || 3800)) / vol);
     this.containers = []; this.tools = (spec.tools || []).map(o => new o.type(this, o));
     this.rpm = 0; this.loadF = 0; this.hyd = 0; this.dig = 0; this.marks = []; this.grade = null; this.steer = 0; this.stuck = 0;
@@ -42,12 +46,16 @@ export class Machine {
     for (const l of this.links) {
       if (!l.axis || !l.input) continue;
       let u = this.on ? clamp((this.in[l.input] || 0) * (l.sign || 1), -1, 1) : 0;
-      if (l.grade && this.grade !== null && Math.abs(u) < 0.05) u = clamp((this.grade - this.tools[0].edgeY()) * 7, -1, 1) * (l.sign || 1);
+      if (l.grade && this.grade !== null && Math.abs(u) < 0.05) { // laser grading: chase the target height and cancel the machine's own pitching
+        const y = this.tools[0].edgeY(), vy = clamp((y - (l.py ?? y)) / dt - l.qd * 2.4, -1, 1); l.vy = (l.vy || 0) + (vy - (l.vy || 0)) * 0.3; l.py = y; u = clamp(((this.grade - y) * 9 - l.vy) / (2.4 * l.rate), -1, 1) * (l.sign || 1);
+      } else if (l.grade) l.py = undefined;
+      // Bucket levelling: a loaded bucket stops curling once its opening is level, so it does not spill backwards.
+      if (l.hold && this.assist && u * (l.sign || 1) > 0) { const k = this.containers[0], t = k.mat.elements[1]; if (k.vol > 0.05 && t > 0.02 && k.mat.elements[5] > 0) u *= clamp(1 - (t - 0.02) * 9) ; if (Math.abs(u) < 0.06) u = 0; }
       let want = u * (u > 0 ? l.rate : l.rateDn || l.rate);
-      const r = l.load / (l.load > 0 && l.tdn ? l.tdn : l.tmax); // external moment over cylinder capacity (relief valve)
+      l.push += (l.ext - l.push) * 0.3; l.ext = 0; const Ld = l.load + l.push, r = Ld / (Ld > 0 && l.tdn ? l.tdn : l.tmax); // external moment over cylinder capacity (relief valve)
       if (want * r < 0) want *= clamp(1.25 - Math.abs(r));
       if (Math.abs(r) > 1.05) want += sgn(r) * Math.min(0.5, (Math.abs(r) - 1.05) * 0.8);
-      const k = l.accel || 5; l.qd += clamp(want - l.qd, -l.rate * k * dt, l.rate * k * dt);
+      const k = l.brake && Math.abs(want) < Math.abs(l.qd) ? l.brake : l.accel || 5; l.qd += clamp(want - l.qd, -l.rate * k * dt, l.rate * k * dt);
       const o = l.q; l.q = clamp(l.q + l.qd * dt, l.min, l.max); if (l.q === l.min || l.q === l.max) { if (o !== l.q && Math.abs(l.qd) > l.rate * 0.6) this.clank = Math.abs(l.qd / l.rate); l.qd = 0; }
       if (l.hold && this.assist && Math.abs(u) < 0.05) { // keep the bucket at its angle to the horizon
         let t = 0; for (let k = this.link(l.parent); k && k.axis === 'z'; k = k.parent === -1 ? null : this.link(k.parent)) t += k.q - (k.po ?? k.q);
@@ -64,18 +72,61 @@ export class Machine {
   pose(dt) {                                   // forward kinematics, colliders, containers
     const B = this.body; this.origin.copy(this.com).applyQuaternion(B.quat).negate().add(B.pos);
     this.frame.compose(this.origin, B.quat, ONE);
+    this.pdt = dt;
     for (const l of this.links) {
+      l.prevL.copy(l.local);
       if (l.axis) { Q.setFromAxisAngle(AX[l.axis], this.angle(l)); l.local.compose(a.set(...l.at), Q, ONE); } else if (l.at) l.local.makeTranslation(...l.at);
       if (l.parent !== -1) l.local.premultiply(this.link(l.parent).local);
       l.world.multiplyMatrices(this.frame, l.local);
     }
-    for (const k of this.colliders) {
-      const s = k.s; a.copy(k.lp).applyMatrix4(k.lk.local);
-      if (k.old) s.mv.subVectors(a, k.old).divideScalar(dt).applyQuaternion(B.quat); else k.old = V();
-      if (s.mv.lengthSq() > 64) s.mv.set(0, 0, 0);
-      k.old.copy(a); s.p.copy(a).sub(this.com);
-    }
+    for (const k of this.colliders) { a.copy(k.lp).applyMatrix4(k.lk.local); k.s.p.copy(a).sub(this.com); }
+    let R = 0; for (const h of B.shapes) { h.place(h.lk.world); R = Math.max(R, h.c.distanceTo(B.pos) + h.R); } if (R) B.radius = R;
     for (const k of this.containers) k.setPose(m4.multiplyMatrices(k.link.world, k.frame), dt);
+  }
+  // Speed of a surface point relative to the machine's own rigid motion: moving
+  // links, spinning tyres and running track belts.
+  linkVel(s, q, out) {
+    out.set(0, 0, 0); const l = s.lk;
+    if (l.axis || l.parent !== -1) { m4.copy(l.world).invert(); e1.copy(q).applyMatrix4(m4); out.copy(e1).applyMatrix4(l.local).sub(e1.applyMatrix4(l.prevL)).divideScalar(this.pdt); if (out.lengthSq() > 64) out.set(0, 0, 0); out.applyQuaternion(this.body.quat); }
+    if (s.unit) { e1.set(0, 0, 1).transformDirection(l.world); e2.subVectors(q, s.c); out.addScaledVector(e2.cross(e1), s.unit.w); }
+    else if (s.track !== undefined) { e1.set(1, 0, 0).transformDirection(l.world); e2.subVectors(q, s.c); out.addScaledVector(e1, this.track[s.track].v * (e2.dot(e3.set(0, 1, 0).transformDirection(l.world)) > 0 ? 1 : -1)); }
+    return out;
+  }
+  lean(link, point, force) { for (let l = link; l; l = l.parent === -1 ? null : this.link(l.parent)) if (l.input && l.tmax) { b.setFromMatrixPosition(l.world); d.copy(AX[l.axis]).transformDirection(l.world); l.ext += c.subVectors(point, b).cross(force).dot(d); } }
+  // Steelwork against soil: a bearing force with a limit, and loose soil is shoved aside.
+  press(link, q, vel, ar, wall) {
+    const { soil } = this.world, i = soil.idx(q.x, q.z); if (i < 0) return; const pen = soil.heightAt(q.x, q.z) - q.y; if (pen <= 0.01) return;
+    const cf = clamp(1 - soil.L[i] / pen), cap = lerp(45e3, 380e3, cf) * ar * (1 + pen * 2), vh = Math.hypot(vel.x, vel.z);
+    if (wall) soil.normalAt(q.x, q.z, nr); else nr.set(0, 1, 0);
+    const vn = vel.dot(nr), Fn = clamp(pen * nr.y * 9e5 * ar - vn * 2.2e5 * ar, 0, cap); f.copy(nr).multiplyScalar(Fn); f.x -= vel.x / (vh + 0.1) * Fn * 0.45; f.z -= vel.z / (vh + 0.1) * Fn * 0.45; this.react(link, q, f);
+    if (soil.L[i] > 0.003) {
+      if (vh > 0.08) { const s = Math.min(pen * 0.35, 0.03, soil.L[i]), t = soil.cut(i, s); soil.shed(q.x, q.z, vel.x / vh, vel.z / vh, t.v, t.e, t.k, t.g, t.m); }
+      else if (vel.y < -0.02) { soil.compact(i, Math.min(soil.L[i] * 0.15, 0.01)); soil.touch(i); }
+    } else if (vh > 0.15 && pen > 0.06) soil.loosen(i, 0.006);
+  }
+  hull() {
+    const B = this.body, soil = this.world.soil;
+    for (const s of B.shapes) {
+      const out = Math.max(Math.abs(s.c.x), Math.abs(s.c.z)) + s.R > FENCE; if (!s.ground && !out) continue;
+      if (!out && s.c.y - s.R > soil.heightAt(s.c.x, s.c.z) + 2.5 * s.R) continue;
+      for (const w of s.points()) {
+        if (s.ground) { const g = soil.heightAt(w.x, w.z); if (w.y < g - 0.01) { p.copy(w); B.pointVel(p, h1); if (s.moves) h1.add(this.linkVel(s, p, h2)); this.press(s.lk, p, h1, s.area, true); } }
+        if (out && w.y < soil.heightAt(w.x, w.z) + 1.9) for (const k of ['x', 'z']) { const o = Math.abs(w[k]) - FENCE; if (o > 0 && o < 1.5) { B.pointVel(w, h1); f.set(0, 0, 0); f[k] = -sgn(w[k]) * Math.min(6e4, o * 2.5e5) - h1[k] * 4e3; p.copy(w); this.react(s.lk, p, f); } }
+      }
+    }
+  }
+  wake() { this.asleep = false; this.rest = 0; }
+  // Parked and settled machines cost nothing until something touches them.
+  nap() {
+    const B = this.body; if (this.on) { this.wake(); return false; }
+    if (this.asleep) {
+      if ((++this.rest & 7) === 0) { let q = 0; for (const u of this.units) { q += Math.abs(this.world.soil.heightAt(u.contact.x, u.contact.z) - u.restH); const i = this.world.soil.idx(u.contact.x, u.contact.z); if (i >= 0 && this.world.water.W[i] > u.restW + 0.05) q += 1; } if (q > 0.03) this.wake(); }
+      let M = 0; for (const k of this.containers) M += k.mass(); if (Math.abs(M - this.restM) > 120) this.wake();
+      return this.asleep;
+    }
+    const still = B.vel.lengthSq() < 2e-4 && B.ang.lengthSq() < 2e-4 && this.rpm < 0.02 && this.links.every(l => Math.abs(l.qd) < 1e-3); this.rest = still ? this.rest + 1 : 0;
+    if (this.rest > 120) { this.asleep = true; B.vel.set(0, 0, 0); B.ang.set(0, 0, 0); B.force.set(0, 0, 0); B.torque.set(0, 0, 0); this.restM = 0; for (const k of this.containers) this.restM += k.mass(); for (const u of this.units) { u.restH = this.world.soil.heightAt(u.contact.x, u.contact.z); const i = this.world.soil.idx(u.contact.x, u.contact.z); u.restW = i < 0 ? 0 : this.world.water.W[i]; u.w = 0; } }
+    return this.asleep;
   }
   composite() {
     let M = 0; c.set(0, 0, 0); const parts = this.parts || (this.parts = []); parts.length = 0;
@@ -94,13 +145,15 @@ export class Machine {
   }
 
   drive(dt) {
-    const S = this.spec, I = this.in, th = this.on ? clamp(I.drive || 0, -1, 1) : 0, st = this.on ? clamp(I.steer || 0, -1, 1) : 0, fast = I.fast ? 1 : 0.55;
+    const S = this.spec, I = this.in, th = this.on ? clamp(I.drive || 0, -1, 1) : 0, st = this.on ? clamp(I.steer || 0, -1, 1) : 0, arm = this.by.arm, fast = (I.fast ? 1 : 0.55) * (arm && this.assist && arm.q > 0.1 ? 0.45 : 1); // creep with the load up high
     const sp = this.speed; let demand = 0;
     if (S.tracked) {
       const vm = S.vmax * fast;
       for (let s = 0; s < 2; s++) {            // 0 left, 1 right; hydrostatic, independent
         const k = this.track[s], want = clamp(th + (s ? -1 : 1) * st * (Math.abs(th) > 0.1 ? 0.62 : 0.72) * (th < -0.1 ? -1 : 1), -1, 1) * vm;
-        k.want = want; let F = clamp((want - k.v) * S.trackGain, -S.trackForce, S.trackForce); k.F = F; demand += Math.abs(F * k.v) / S.power + Math.abs(F) / S.trackForce * 0.15;
+        k.want = want; let F = clamp((want - k.v) * S.trackGain, -S.trackForce, S.trackForce);
+        if (Math.abs(want) < 0.01 && Math.abs(k.v) < 0.5) F = clamp((k.R || 0) - k.v * S.trackMass / dt * 0.4, -1.7 * S.trackForce, 1.7 * S.trackForce); // parking brake
+        k.F = F; demand += Math.abs(F * k.v) / S.power + Math.abs(F) / S.trackForce * 0.15;
         k.v += (F - (k.R || 0)) / S.trackMass * dt; k.R = 0; k.s += k.v * dt;
       }
     } else {
@@ -133,7 +186,7 @@ export class Machine {
       if (!tr) {
         const want = D.th * S.vmax * D.fast / R, brake = Math.abs(D.th) < 0.05 || want * D.sp < -0.5;
         const lim = brake ? S.brake : Math.min(S.torque, S.power / driven / Math.max(0.4, Math.abs(u.w))) * (u.drive ? 1 : 0);
-        const T = clamp((want - u.w) * S.wheelGain, -lim, lim); if (!brake) demand += Math.abs(T * u.w) / S.power + Math.abs(T) / S.torque / driven * 0.25;
+        const T = brake && Math.abs(u.w) < 0.8 ? clamp((u.Fx || 0) * R - u.w * u.I / dt * 0.4, -lim, lim) : clamp((want - u.w) * S.wheelGain, -lim, lim); if (!brake) demand += Math.abs(T * u.w) / S.power + Math.abs(T) / S.torque / driven * 0.25;
         u.w += (T - (u.Fx || 0) * R) / u.I * dt; u.rot += u.w * dt; if (!this.on && Math.abs(u.w) < 0.02) u.w = 0;
       } else u.rot = this.track[u.track].s / R;
       u.Fx = 0;
@@ -173,7 +226,7 @@ export class Machine {
     const w = u.width, P = Nf / (w * (tr ? 0.5 : 0.45)), press = clamp(P / 130000), n = Math.max(1, Math.round(w / DX)), len = 0.45;
     for (let k = 0; k < n; k++) {
       const o = ((k + 0.5) / n - 0.5) * w, x = u.contact.x + lat.x * o, z = u.contact.z + lat.z * o, q = soil.idx(x, z); if (q < 0) continue;
-      if (soil.H[q] < u.contact.y - 0.12) continue;
+      if (soil.H[q] < u.contact.y - 0.12 || soil.H[q] > u.contact.y + 0.3) continue;
       const L = soil.L[q]; soil.grass[q] = Math.max(0, soil.grass[q] - travel * 0.5 - slip * 2);
       if (L > 0.004) {
         soil.compact(q, L * 0.35 * press * Math.min(1, travel / len));
@@ -187,18 +240,19 @@ export class Machine {
   }
 
   step(dt) {
+    if (this.nap()) { for (const k of this.containers) k.step(dt, this.world.grains); return; }
     const B = this.body, D = this.drive(dt); this.joints(dt);
     this.composite(); this.pose(dt); B.update();
     this.traction(dt, D);
     for (const l of this.links) l.load = 0;
     this.dig *= 0.9;
-    for (const t of this.tools) t.step(dt);
+    this.hull(); for (const t of this.tools) t.step(dt);
     for (const k of this.containers) k.step(dt, this.world.grains);
     // Slewing the upper structure twists the tracks the other way.
     const s = this.by.slew; if (s) { const al = (s.qd - (s.pq || 0)) / dt; s.pq = s.qd; f.copy(up).multiplyScalar(-al * s.mass * 2.2); B.torque.add(f); }
     if (this.on && this.world.exhaust) this.world.exhaust(this, dt);
-    // Site boundary.
-    for (const k of ['x', 'z']) { const o = Math.abs(B.pos[k]) - 47.5; if (o > 0) { f.set(0, 0, 0); f[k] = -sgn(B.pos[k]) * o * B.mass * 6 - B.vel[k] * B.mass * 2; B.applyForce(f, B.pos); } }
+    // Wheels and tracks stay on the site even where the gate is open.
+    for (const u of this.units) for (const k of ['x', 'z']) { const o = Math.abs(u.pos[k]) - 50.2; if (o > 0) { B.pointVel(u.pos, a); f.set(0, 0, 0); f[k] = -sgn(u.pos[k]) * o * B.mass * 25 - a[k] * B.mass * 1.5; B.applyForce(f, u.pos); } }
   }
   // External force from a tool: loads the cylinders and moves the machine.
   react(link, point, force) {
@@ -210,7 +264,7 @@ export class Machine {
   }
   reset() {                                    // recover: set the machine upright on the spot
     const B = this.body, yaw = Math.atan2(-(fwd.set(1, 0, 0).applyQuaternion(B.quat)).z, fwd.x); B.quat.setFromAxisAngle(AX.y, yaw);
-    B.pos.y = this.world.soil.heightAt(B.pos.x, B.pos.z) + 1.9; B.vel.set(0, 0, 0); B.ang.set(0, 0, 0); for (const u of this.units) u.w = 0; B.update(); this.pose(1);
+    B.pos.y = this.world.soil.heightAt(B.pos.x, B.pos.z) + 1.9; B.vel.set(0, 0, 0); B.ang.set(0, 0, 0); this.wake(); for (const u of this.units) u.w = 0; B.update(); this.pose(1);
   }
 }
 
@@ -237,6 +291,8 @@ export class Scoop {
     const v = this.v.subVectors(this.cur[n >> 1], this.prev[n >> 1]).divideScalar(dt), sp = v.length(); if (sp > 25) return;
     t1.set(...this.tip, 0).transformDirection(M); t2.set(...this.inn, 0).transformDirection(M);
     const enter = v.dot(t1) * 0.7 + v.dot(t2) * 0.7 > 0.12 * sp && sp > 0.015, full = k.vol > k.capacity;
+    // Is the mouth of the bucket still in the ground?
+    { let q = 0; for (const e of [0.15, 0.5, 0.85]) { p.lerpVectors(this.cur[0], this.cur[n - 1], e); if (soil.heightAt(p.x, p.z) > p.y + 0.06) q++; p.addScaledVector(t2.set(0, 1, 0).transformDirection(M), 0.25); if (soil.heightAt(p.x, p.z) > p.y) q++; } if (q >= 3) k.held = 0.12; t2.set(...this.inn, 0).transformDirection(M); }
     let area = 0, sig = 0; const w = this.width / n;
     for (let i = 0; i < n; i++) {
       // Resistance comes from the uncut soil just ahead of the edge.
@@ -252,8 +308,8 @@ export class Scoop {
         if (!enter) continue;
         dep = Math.min(dep, this.slice); const t = soil.cut(q, dep); if (t.v <= 0) continue;
         if (!full) { a.copy(p).applyMatrix4(k.inv); k.add(a.x - this.dx, a.z, t.v, t.e, t.k, t.g, t.m); }
-        else { const h = Math.hypot(t1.x, t1.z) + 1e-4, r = 0.3 + Math.random() * 0.25; soil.addAt(p.x + t1.x / h * r, p.z + t1.z / h * r, t.v, t.e, t.k, t.g, t.m); }
-        if (t.m < 0.3 && Math.random() < t.v * 6) grains.dust(p.x, soil.H[q] + 0.1, p.z, 0.6, t.e, t.k);
+        else { const h = Math.hypot(v.x, v.z) + 1e-4; soil.shed(p.x, p.z, v.x / h, v.z / h, t.v, t.e, t.k, t.g, t.m); }
+        if (t.m < 0.25 && Math.random() < t.v * 2) grains.dust(p.x, soil.H[q] + 0.1, p.z, 0.6, t.e, t.k);
       }
     }
     this.F = Math.min(area > 0 ? sig + area * area * 9e3 : 0, this.maxF || 2e5); m.dig = Math.max(m.dig, Math.min(1, (this.F / 6e4) * Math.min(1, sp * 2)));
@@ -264,14 +320,7 @@ export class Scoop {
     const ar = this.shellA;
     for (let i = 0; i < this.shell.length; i++) {
       p.copy(this.shell[i]).applyMatrix4(M); a.subVectors(p, this.shellPrev[i]).divideScalar(dt); this.shellPrev[i].copy(p);
-      const q = soil.idx(p.x, p.z); if (q < 0) continue; const pen = soil.H[q] - p.y; if (pen <= 0.01) continue;
-      const cf = clamp(1 - soil.L[q] / pen), cap = lerp(45e3, 380e3, cf) * ar * (1 + pen * 2), vy = -a.y;
-      const Fn = clamp(pen * 9e5 * ar + vy * 2.2e5 * ar, 0, cap), vh = Math.hypot(a.x, a.z);
-      f.set(-a.x / (vh + 0.1) * Fn * 0.45, Fn, -a.z / (vh + 0.1) * Fn * 0.45); m.react(this.lk, p, f);
-      if (soil.L[q] > 0.003) {
-        if (vh > 0.08) { const s = Math.min(pen * 0.35, 0.03, soil.L[q]), t = soil.cut(q, s); soil.addAt(p.x + a.x / vh * 0.32, p.z + a.z / vh * 0.32, t.v, t.e, t.k, t.g, t.m); }
-        else if (vy > 0.02) { soil.compact(q, Math.min(soil.L[q] * 0.15, 0.01)); soil.touch(q); }
-      } else if (vh > 0.15 && pen > 0.06) soil.loosen(q, 0.006);
+      m.press(this.lk, p, h1.copy(a), ar, false);
     }
   }
 }
@@ -298,8 +347,8 @@ export class Blade {
         let o = soil.H[q] - yb; if (o <= 0.002) continue;
         if (dir > 0) o = Math.min(o, this.height, 0.45); else o = Math.min(o, 0.3, soil.L[q]);
         const t = soil.cut(q, o); if (t.v <= 0) continue;
-        const to = dir > 0 ? 0.34 - s + Math.random() * 0.14 : -0.36 - s, vol = t.v; soil.addAt(x + fwd.x * to, z + fwd.z * to, vol, t.e, t.k, t.g, t.m);
-        if (t.m < 0.32 && Math.random() < vol * 1.2) grains.dust(x + fwd.x * 0.4, soil.H[q] + 0.4, z + fwd.z * 0.4, 0.9, t.e, t.k);
+        const to = dir > 0 ? 0.34 - s + Math.random() * 0.14 : -0.36 - s, vol = t.v; if (dir > 0) soil.shed(x, z, fwd.x, fwd.z, vol, t.e, t.k, t.g, t.m, 0.34 - s); else soil.addAt(x + fwd.x * to, z + fwd.z * to, vol, t.e, t.k, t.g, t.m);
+        if (t.m < 0.25 && Math.random() < vol * 0.7) grains.dust(x + fwd.x * 0.4, soil.H[q] + 0.4, z + fwd.z * 0.4, 0.9, t.e, t.k);
         if (water.W[q] > 0.01) water.push(q, vx, vz, 0.3);
       }
     }

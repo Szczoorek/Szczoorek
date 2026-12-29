@@ -34,7 +34,12 @@ export class Water {
   level(x, z) { const i = this.soil.idx(x, z); return i < 0 || this.W[i] < 0.005 ? -1e9 : this.soil.H[i] + this.W[i]; }
   vel(i, out) { const h = Math.max(this.W[i], 0.03); out.x = 0.5 * (this.qx[i] + this.qx[i - 1]) / h; out.z = 0.5 * (this.qz[i] + this.qz[i - N]) / h; return out; }
   displace(i, d) { if (d > 0 && this.W[i] > 0.01) { if (this.D[i] === 0) this.dcells.push(i); if (d > this.D[i]) this.D[i] = d; } }
-  push(i, vx, vz, k) { const h = this.W[i]; if (h > 0.01) { this.qx[i] += (vx * h - this.qx[i]) * k; this.qz[i] += (vz * h - this.qz[i]) * k; } }
+  // Equal and opposite: water receives the horizontal impulse a body lost to drag, but is never pushed past the body's own speed.
+  push(i, vx, vz, jx, jz) {
+    const h = this.W[i]; if (h < 0.01) return; const m = 1 / (1000 * CELL), { qx, qz } = this;
+    const a = vx * h - qx[i], b = vz * h - qz[i], c = -jx * m, d = -jz * m;
+    if (a * c > 0) qx[i] += Math.abs(c) < Math.abs(a) ? c : a; if (b * d > 0) qz[i] += Math.abs(d) < Math.abs(b) ? d : b;
+  }
 
   step(dt) {
     const { soil, W, qx, qz, lim, S, cs, foam, cf, D, active, wet, was } = this, H = soil.H;
@@ -52,7 +57,7 @@ export class Water {
       if (on) { active.push(t); was[t] = 1; }
       else if (was[t]) { was[t] = 0; this.clearTile(t); }
     }
-    const c = G * dt / DX, th = 0.92, tc = (1 - th) / 2;
+    const c = G * dt / DX, th = 0.92, tc = (1 - th) / 2, calm = 1 - 0.06 * dt; // small eddies die out in still water
     const spans = this.spans(active);
     // 1. Momentum on cell faces.
     for (let a = 0; a < 2; a++) {
@@ -63,7 +68,7 @@ export class Water {
         const hi = H[i], hj = H[j], ei = hi + wi + D[i], ej = hj + wj + D[j], h = (ei > ej ? ei : ej) - (hi > hj ? hi : hj);
         if (h < EPS) { q[i] = 0; continue; }
         const v = q[i], nm = h < 0.05 ? 0.045 : 0.028;
-        let r = th * v + tc * (q[i - o] + q[j]) - h * c * (ej - ei);
+        let r = (th * v + tc * (q[i - o] + q[j])) * calm - h * c * (ej - ei);
         if (v !== 0) r /= 1 + G * dt * nm * nm * (v < 0 ? -v : v) / (h * h * (h > 0.4 ? 0.62 + 0.42 * h : 0.19 + 1.5 * h)); // h^(7/3)
         let m = 1.6 * Math.sqrt(G * h) + 0.1; m = h * (m > 7 ? 7 : m);
         q[i] = r > m ? m : r < -m ? -m : r;
@@ -120,7 +125,8 @@ export class Water {
         if (drop > 0.16 && sp > 1.2 && w > 0.03 && this.falls.length < 60) this.falls.push(i);
         // Bed exchange.
         if (sp > 0.42) {
-          const loose = soil.L[i] > 0.002, crit = loose ? 0.42 + 0.5 * soil.G[i] + 0.35 * soil.K[i] : 0.85 + 0.5 * soil.grass[i] + 0.4 * (1 - soil.zs[i]);
+          const loose = soil.L[i] > 0.002, // The creek and the pond's spillway are armoured with coarse gravel.
+            crit = loose ? 0.42 + 2.4 * soil.G[i] * soil.G[i] + 0.35 * soil.K[i] : 0.85 + 0.5 * soil.grass[i] + 0.4 * (1 - soil.zs[i]) + 3 * soil.zg[i] * soil.zg[i];
           const cap = Math.max(0, sp - crit) * 0.12 * Math.min(1, w * 5) * w;
           if (sd < cap) {
             let e = Math.min((sp - crit) * (loose ? 0.022 : 0.012) * dt, 0.004, cap - sd);

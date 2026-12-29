@@ -3,12 +3,15 @@
 import { fbm, smooth, lerp, clamp } from './noise.js';
 
 export const HALF = 51.2;
-export const POND = { x: -27, z: -29, r: 14, level: 2.25 };
+export const POND = { x: -27, z: -29, r: 14, level: 2.2 };
 export const BASIN = { x: -25, z: 15, r: 11 };
 export const PIT = { x: 27, z: -29 };
 export const FIELD = { x0: 8, x1: 46, z0: 14, z1: 46 };
 export const PAD = { x: -4, z: 34, hx: 7, hz: 5, y: 0.35 };
 export const DUMP = { x: 40, z: 3, r: 5 };
+
+// Things standing around the site: [x, z, yaw] of the offices and [x, z] of the light masts.
+export const CABINS = [[55, -4.5, -1.35], [55.6, 11, -1.62]], MASTS = [[52.6, -9], [-52.8, 28], [16, -52.6]];
 
 const creekX = z => -45 + 1.6 * Math.sin(z * 0.11) + 0.7 * Math.sin(z * 0.27 + 1);
 
@@ -41,7 +44,7 @@ export function height(x, z) {
 
   // Bumpy building pad waiting to be graded.
   const pad = smooth(PAD.hx + 3, PAD.hx, Math.abs(x - PAD.x)) * smooth(PAD.hz + 3, PAD.hz, Math.abs(z - PAD.z));
-  y += pad * (0.3 + 0.75 * fbm(x * 0.35 + 3, z * 0.35, 3));
+  y = lerp(y, PAD.y + 0.05 + 0.5 * fbm(x * 0.35 + 3, z * 0.35, 3), pad);
 
   // Dry basin below the dam.
   const bd = Math.hypot(x - BASIN.x, (z - BASIN.z) * 0.95) + 1.4 * fbm(x * 0.13 + 2, z * 0.13, 3);
@@ -49,16 +52,20 @@ export function height(x, z) {
 
   // Upper pond: bowl plus a ring bank that is the dam on its south side.
   const qx = x - POND.x, qz = z - POND.z, q = Math.hypot(qx, qz) + 1.1 * fbm(x * 0.14 + 9, z * 0.14, 3);
-  const bank = 3.0 * smooth(POND.r + 10.5, POND.r + 1.8, q);
-  y += Math.max(0, bank - y) * smooth(POND.r + 11, POND.r + 9, q);
+  // Its crest is a level road wide enough to work from, a little lower on the south side.
+  const south = smooth(0.62, 0.9, qz / (q + 0.01));
+  const bank = lerp(3.0, 2.72, south) * smooth(POND.r + 14.5, POND.r + 4.4, q);
+  y += Math.max(0, bank - y) * smooth(POND.r + 15, POND.r + 13, q);
   y = lerp(y, 0.0 + 0.2 * fbm(x * 0.3, z * 0.3, 2), smooth(POND.r + 0.2, POND.r - 6.5, q));
 
   // Creek: spillway out of the pond, then south along the west side.
   const cz = clamp(z, -31, 400), cx = creekX(cz);
   let cd = Math.hypot(x - cx, z - cz);
-  let bed = lerp(2.02, -1.7, clamp((cz + 31) / 82)) - 0.02 * Math.max(0, cz - 51);
+  // The bed drops quickly beside the pond bank, then runs gently, always below the land around it.
+  let bed = lerp(2.02, -0.55, clamp((cz + 27) / 17)) - 1.35 * clamp((cz + 10) / 61) - 0.02 * Math.max(0, cz - 51);
   if (z < -24 && x > cx) { const c2 = Math.abs(z + 31 + 0.8 * Math.sin(x * 0.5)); if (c2 < cd && x < POND.x - 8) { cd = c2; bed = 2.02; } }
   const w = 1.0 + 0.35 * fbm(x * 0.3, z * 0.3, 2);
+  if (cd < 7) y = Math.max(y, bed + 0.75 - Math.max(0, cd - 2.4) * 0.4);
   y = lerp(Math.min(y, bed + 0.5 + Math.max(0, cd - w) * 0.42), y, smooth(6, 9, cd));
   y = lerp(bed + 0.08 * fbm(x, z, 2), y, smooth(w * 0.7, w * 1.9, cd));
   return y;

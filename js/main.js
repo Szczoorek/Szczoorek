@@ -111,7 +111,7 @@ function game({ sim, R, models, props, M }) {
   const fit = () => R.resize(innerWidth, innerHeight, pr); addEventListener('resize', fit); fit(); select(0); drawJobs(); setCam(0); setTime(0);
   const begin = () => { playing = true; $('start').hidden = true; $('hud').hidden = false; sound.start(); m().on = true; cam.head = heading(); cam.focus.copy(m().body.pos); tip(); };
   $('go').onclick = begin; document.addEventListener('visibilitychange', () => { last = performance.now(); if (sound.ctx) document.hidden ? sound.ctx.suspend() : sound.ctx.resume(); });
-  const api = window.quarry = { sim, R, models, cam, select, setTime, setCam, begin, rain, keys, frame, jobs, fixed: params.has('fixed'), manual: params.has('manual'), setRes: p => { pr = p; fit(); } }; if (!api.manual) requestAnimationFrame(frame);
+  const api = window.quarry = { sim, R, models, props, cam, select, setTime, setCam, begin, rain, keys, frame, jobs, fixed: params.has('fixed'), manual: params.has('manual'), setRes: p => { pr = p; fit(); } }; if (!api.manual) requestAnimationFrame(frame);
 }
 
 $('quality').value = quality; $('quality').onchange = e => { store.set('quality', e.target.value); if (+store.get('quality', -1) === +e.target.value) location.reload(); };

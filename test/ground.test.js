@@ -30,3 +30,8 @@ test('still water lies level', () => {
   const { s } = site({ machines: false, props: false }); for (let i = 0; i < 300; i++) s.water.step(1 / 60);
   const l = [[-27, -29], [-22, -29], [-32, -27], [-27, -34]].map(p => s.water.level(...p)); assert.ok(Math.max(...l) - Math.min(...l) < 0.02, l.join());
 });
+
+test('settled ground goes to sleep', () => {
+  const { s } = site({ machines: false, props: false }), S = s.soil; for (let k = 0; k < 900; k++) S.relax();
+  const awake = S.act.reduce((a, b) => a + (b > 0), 0); assert.equal(awake, 0, `${awake} tiles still sliding`);
+});

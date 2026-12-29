@@ -38,7 +38,7 @@ export class Container {
     if (this.first) { this.first = false; this.last.copy(this.center); this.lv.set(0, 0, 0); }
     this.vel.subVectors(this.center, this.last).divideScalar(dt);
     if (this.vel.lengthSq() > 900) this.vel.set(0, 0, 0);
-    this.acc.lerp(_a.subVectors(this.vel, this.lv).divideScalar(dt).clampLength(0, 12), 0.15);
+    this.acc.lerp(_a.subVectors(this.vel, this.lv).divideScalar(dt).clampLength(0, 6), 0.08);
     this.last.copy(this.center); this.lv.copy(this.vel);
   }
   tint(v, e, k, g, m) {
@@ -63,7 +63,8 @@ export class Container {
   step(dt, grains) {
     this.spill = 0;
     if (this.vol > 1e-5) {
-      _g.set(-this.acc.x, -9.81 - this.acc.y, -this.acc.z).transformDirection(this.inv);
+      // While the mouth is buried the ground itself keeps the load in, whatever the angle.
+      const held = this.held > 0; if (held) { this.held -= dt; _g.set(0, -1, 0); } else _g.set(-this.acc.x, -9.81 - this.acc.y, -this.acc.z).transformDirection(this.inv);
       const gx = _g.x, gy = _g.y, gz = _g.z, { nx, nz, dx, dz, f, s } = this;
       const m = this.m, tan = (0.62 + 0.14 * this.e + 0.18 * this.k) * (m < 0.45 ? 1 + 0.5 * m : m < 0.8 ? 1.2 : 0.6);
       const flow = (d, x, z, da, dist) => {    // d: drop along gravity between two surface points
@@ -86,8 +87,10 @@ export class Container {
         }
       }
       // Over the rims.
+      if (!held) {
       for (let b = 0; b < nz; b++) { this.over(b * nx, 0, gx, gy, gz, tan, grains, dt); this.over(b * nx + nx - 1, 1, gx, gy, gz, tan, grains, dt); }
       for (let a = 0; a < nx; a++) { this.over(a, 2, gx, gy, gz, tan, grains, dt); this.over((nz - 1) * nx + a, 3, gx, gy, gz, tan, grains, dt); }
+      }
       if (gy > -0.12) for (let i = 0; i < this.n; i++) { // upside down: everything drops out
         const t = Math.min(s[i], (gy + 0.16) * 6 * dt + 0.004);
         this.emit(i, t, this.px(i), f[i] + s[i], this.pz(i), 0, 0.3, 0, grains);
@@ -106,13 +109,13 @@ export class Container {
     const x1 = d - tan * 0.95 * Math.sqrt(Math.max(0, h2));
     if (x1 <= 0) return;
     const t = Math.min(x1 * 0.3 + 0.002, s, head, 1.6 * dt + 0.02);
-    this.emit(i, t, x + ox * dist * 0.7, Math.max(rim, top - t * 0.5), z + oz * dist * 0.7, ox * 0.5, 0, oz * 0.5, grains);
+    this.emit(i, t, x + ox * (dist * 0.5 + 0.05), Math.max(rim, top - t * 0.5), z + oz * (dist * 0.5 + 0.05), ox * 0.5, 0, oz * 0.5, grains, side < 2 ? 0 : this.dx, side < 2 ? this.dz : 0);
   }
-  emit(i, t, x, y, z, vx, vy, vz, grains) {
+  emit(i, t, x, y, z, vx, vy, vz, grains, sx = this.dx, sz = this.dz) {
     if (t <= 1e-6) return;
     this.s[i] -= t; const v = t * this.area; this.vol = Math.max(0, this.vol - v); this.spill += v;
     _p.set(x, y, z).applyMatrix4(this.mat); _v.set(vx, vy, vz).transformDirection(this.mat).multiplyScalar(Math.hypot(vx, vy, vz)).add(this.vel);
-    grains.pour(_p, _v, v, this.e, this.k, this.g, this.m, this.area);
+    _a.set(sx, 0, sz).transformDirection(this.mat).multiplyScalar(Math.hypot(sx, sz)); grains.pour(_p, _v, v, this.e, this.k, this.g, this.m, _a);
   }
 
   // Water sits level in the shell and runs out over the lowest rim.

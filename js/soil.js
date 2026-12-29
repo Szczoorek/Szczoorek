@@ -4,7 +4,8 @@
 //  - Loose soil avalanches. It starts to slide at a steeper angle than the one it stops at
 //    (static/dynamic friction hysteresis), and both angles depend on grain type and moisture:
 //    damp sand stands up, dry sand runs, saturated sand slumps.
-//  - Compact walls stand steeply but fail once they pass their cohesion limit.
+//  - Compact walls stand steeply but fail once they pass their cohesion limit. Ground that
+//    was dug and tamped again never gets back the strength of undisturbed ground.
 //  - Every operation conserves mass.
 import { height, geology, grassiness, HALF } from './worldgen.js';
 import { clamp } from './noise.js';
@@ -21,6 +22,8 @@ export class Soil {
     this.M = f();                              // moisture 0..1
     this.F = f();                              // fluidity: recently moving grains
     this.grass = f();
+    this.I = f();                              // top of the undisturbed ground
+    this.jit = f(); this.hot = new Uint8Array(TN * TN);
     this.H0 = f(); this.zs = f(); this.zg = f();
     this.act = new Uint8Array(TN * TN);
     this.dirtyH = new Uint8Array(TN * TN).fill(1);
@@ -34,7 +37,7 @@ export class Soil {
       this.zs[i] = g.sand; this.zg[i] = g.gravel; this.H0[i] = y; this.H[i] = y;
       this.R[i] = Math.min(y - 1.2, -4.2 + 0.03 * Math.abs(x));
       const loose = 0.03 + 0.5 * g.sand * clamp((y > 0.02 ? 0.35 : 0.2)) + 0.04 * g.gravel;
-      this.L[i] = loose; this.C[i] = y - loose;
+      this.L[i] = loose; this.C[i] = this.I[i] = y - loose; this.jit[i] = 0.94 + 0.12 * ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
       this.M[i] = 0.18 + 0.1 * (1 - g.sand);
       this.grass[i] = grassiness(x, z, g.sand, g.gravel);
       this.strata(i, 0); this.E[i] = this.tmp.e; this.K[i] = this.tmp.k; this.G[i] = this.tmp.g;
@@ -82,7 +85,7 @@ export class Soil {
     const max = this.C[i] - this.R[i]; if (a > max) a = max; if (a <= 0) return 0;
     const t = this.strata(i, Math.max(0, this.H0[i] - this.C[i]));
     this.mix(i, a * BULK, t.e, t.k, t.g, Math.max(this.M[i], 0.3));
-    this.C[i] -= a; this.L[i] += a * BULK; this.H[i] = this.C[i] + this.L[i];
+    this.C[i] -= a; if (this.C[i] < this.I[i]) this.I[i] = this.C[i]; this.L[i] += a * BULK; this.H[i] = this.C[i] + this.L[i];
     this.grass[i] = Math.max(0, this.grass[i] - a * 12);
     return a;
   }
@@ -114,17 +117,28 @@ export class Soil {
     this.add(i, v * (1 - fx) * (1 - fz), e, k, g, m); this.add(i + 1, v * fx * (1 - fz), e, k, g, m);
     this.add(i + N, v * (1 - fx) * fz, e, k, g, m); this.add(i + N + 1, v * fx * fz, e, k, g, m);
   }
+  // Soil shoved off a tool. It lands on the lowest ground within reach ahead of the
+  // tool (d = unit direction), so it spreads as a bow wave and never stacks into a spike.
+  shed(x, z, dx, dz, v, e, k, g, m, near = 0.3) {
+    let bx = x + dx * near, bz = z + dz * near, low = 1e9;
+    for (let q = 0; q < 7; q++) {
+      const r = near + (q % 4) * 0.17, s = (q < 4 ? 1 : -1) * (Math.random() * 0.45), a = x + dx * r - dz * s, b = z + dz * r + dx * s, h = this.heightAt(a, b) + 0.12 * r;
+      if (h < low) { low = h; bx = a; bz = b; }
+    }
+    this.addAt(bx, bz, v, e, k, g, m);
+  }
   wipe(i) { if (this.erase.length < 700) this.erase.push(i); }
 
   // Tangent of the angle at which loose soil in this cell comes to rest.
   repose(i) {
-    const m = this.M[i], base = 0.62 + 0.14 * this.E[i] + 0.2 * this.K[i] + 0.16 * this.G[i];
+    const m = this.M[i], base = (0.6 + 0.12 * this.E[i] + 0.2 * this.K[i] + 0.14 * this.G[i]) * this.jit[i];
     // Capillary bridges peak in damp soil and vanish when it is dry or saturated.
-    const c = m < 0.45 ? 1 + 1.25 * m : m < 0.8 ? 1.56 - (m - 0.45) * 1.9 : 0.9 - (m - 0.8) * 1.9;
+    const c = m < 0.45 ? 1 + 2.2 * m * m : m < 0.8 ? 1.445 - (m - 0.45) * 1.55 : 0.9 - (m - 0.8) * 1.9;
     return base * (this.G[i] > 0.6 ? 1 : c);
   }
   wallLimit(i) {                               // how steep compact soil can stand
     const s = this.zs[i], m = this.M[i];
+    if (this.C[i] - this.I[i] > 0.02) return 1.05;
     return (3.4 - 2.1 * s) * (m > 0.8 ? 1 - (m - 0.8) * 3.4 : 1);
   }
 
@@ -134,12 +148,13 @@ export class Soil {
     if (d < 0.3 * dist) return;
     if (this.L[s] > 1e-4) {
       const F = this.F, stop = this.repose(s) * dist;
-      const thr = stop * (1.22 - 0.22 * (F[s] > F[t] ? F[s] : F[t]));
+      const thr = stop * (1.16 - 0.16 * (F[s] > F[t] ? F[s] : F[t]));
       if (d > thr) {
         let q = (d - stop) * 0.21; if (q > this.L[s]) q = this.L[s];
         if (q > 1e-5) {
           this.mix(t, q, this.E[s], this.K[s], this.G[s], this.M[s]);
           this.L[s] -= q; H[s] -= q; this.L[t] += q; H[t] += q;
+          if (q > 0.008) this.hot[((s / N | 0) >> 4) * TN + ((s % N) >> 4)] = 1;
           if (q > 0.0006) { F[s] = 1; F[t] = 1; this.slide += q; }
           this.grass[t] = Math.max(0, this.grass[t] - q * 5);
           this.touch(s); this.touch(t);
@@ -147,17 +162,22 @@ export class Soil {
       }
     }
     const wall = this.C[s] - H[t];
-    if (wall > 0.25 * dist && wall > this.wallLimit(s) * dist) {
-      this.loosen(s, Math.min(0.05, (wall - this.wallLimit(s) * dist) * 0.3)); this.F[s] = 1; this.touch(s);
+    if (wall > 0.25 * dist) {
+      const over = wall - this.wallLimit(s) * dist; // below 4 mm a face holds, so that settled ground can go to sleep
+      if (over > 0.004) { this.loosen(s, Math.min(0.05, over * 0.3)); this.F[s] = 1; this.touch(s); }
     }
   }
 
   relax() {
-    const act = this.act, F = this.F, flip = this.frame++ & 1; this.slide = 0;
+    this.slide = 0; this.sweep(false);
+    for (let n = 0; n < 5 && this.hot.includes(1); n++) this.sweep(true); // fast slides get more passes per frame
+  }
+  sweep(only) {
+    const act = this.act, F = this.F, hot = this.hot, flip = this.frame++ & 1;
     for (let q = 0; q < TN * TN; q++) {
       const t = flip ? TN * TN - 1 - q : q;
-      if (!act[t]) continue;
-      act[t]--;
+      if (only) { if (!hot[t]) continue; } else { if (!act[t]) continue; act[t]--; }
+      hot[t] = 0;
       const tz = t / TN | 0, tx = t % TN;
       const x0 = Math.max(2, tx * TILE), x1 = Math.min(N - 3, tx * TILE + TILE), z0 = Math.max(2, tz * TILE), z1 = Math.min(N - 3, tz * TILE + TILE);
       for (let b = z0; b < z1; b++) {
@@ -166,7 +186,7 @@ export class Soil {
           const i = j * N + (flip ? x1 - 1 - (a - x0) : a);
           this.slip(i, i + 1, DX); this.slip(i, i + N, DX);
           this.slip(i, i + N + 1, DIAG); this.slip(i + 1, i + N, DIAG);
-          F[i] *= 0.9;
+          if (!only) F[i] *= 0.9;
         }
       }
       this.dirtyM[t] = 1;

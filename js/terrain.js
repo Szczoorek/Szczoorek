@@ -21,12 +21,12 @@ export class TileUploader {
   constructor(renderer) { this.r = renderer; this.gl = renderer.getContext(); }
   push(tex, arr, tiles, fmt, type, comps) {
     const p = this.r.properties.get(tex); if (!p.__webglTexture) { tex.needsUpdate = true; return; }
-    const gl = this.gl; this.r.state.activeTexture(gl.TEXTURE0); this.r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, comps === 1 && type === gl.UNSIGNED_BYTE ? 1 : 4); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, N);
+    const gl = this.gl, st = this.r.state; this.r.state.activeTexture(gl.TEXTURE0); this.r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
+    st.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); st.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); st.pixelStorei(gl.UNPACK_ALIGNMENT, comps === 1 && type === gl.UNSIGNED_BYTE ? 1 : 4); st.pixelStorei(gl.UNPACK_ROW_LENGTH, N);
     for (let z = 0; z < TN; z++) {             // merge horizontal runs of tiles
-      let a = -1; for (let x = 0; x <= TN; x++) { const on = x < TN && tiles[z * TN + x]; if (on && a < 0) a = x; else if (!on && a >= 0) { gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, a * TILE); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, z * TILE); gl.texSubImage2D(gl.TEXTURE_2D, 0, a * TILE, z * TILE, (x - a) * TILE, TILE, fmt, type, arr); a = -1; } }
+      let a = -1; for (let x = 0; x <= TN; x++) { const on = x < TN && tiles[z * TN + x]; if (on && a < 0) a = x; else if (!on && a >= 0) { st.pixelStorei(gl.UNPACK_SKIP_PIXELS, a * TILE); st.pixelStorei(gl.UNPACK_SKIP_ROWS, z * TILE); gl.texSubImage2D(gl.TEXTURE_2D, 0, a * TILE, z * TILE, (x - a) * TILE, TILE, fmt, type, arr); a = -1; } }
     }
-    for (const k of [gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_ROW_LENGTH]) gl.pixelStorei(k, 0); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    for (const k of [gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_ROW_LENGTH]) st.pixelStorei(k, 0); st.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
 }
 
@@ -52,8 +52,9 @@ export function groundMaterial(u, o) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}\n${o.fHead || ''}`)
       .replace('#include <color_fragment>', /* glsl */`
       { vec4 w; float loose, wet, grass, flow; ${o.get}
+        { vec3 nz = vec3(texture2D(uNoise, vW.xz * 0.47).r, texture2D(uNoise, vW.zx * 0.53 + 0.4).r, texture2D(uNoise, vW.xz * 1.9).b) - 0.5; w = max(vec4(0.0), w + w * (1.0 - w) * vec4(nz, -nz.x) * 3.4); }
         w /= max(dot(w, vec4(1.0)), 1e-3); vec3 n = normalize(vN2); gWet = wet;
-        float dist = length(vViewPosition), fade = 1.0 - smoothstep(18.0, 60.0, dist);
+        float dist = length(vViewPosition), fade = (1.0 - smoothstep(18.0, 60.0, dist)) * smoothstep(-0.05, 0.4, dot(normalize(vN2), normalize(cameraPosition - vW)));
         vec3 aw = abs(n); vec2 sp = aw.x > aw.z ? vec2(vW.z, vW.y) : vec2(vW.x, vW.y); float steep = smoothstep(0.62, 0.45, aw.y);
         vec2 p = mix(vW.xz, sp, step(0.5, steep));
         // Hide tiling with a second, rotated, larger sample.

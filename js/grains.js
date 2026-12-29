@@ -5,12 +5,12 @@ import { Vector3 } from '../vendor/three.module.min.js';
 import { N } from './soil.js';
 import { clamp } from './noise.js';
 
-const MAX = 7000, PUFFS = 700, _l = new Vector3(), _n = new Vector3();
+const MAX = 7000, PUFFS = 700, _l = new Vector3(), _n = new Vector3(), _p = new Vector3();
 const SOIL = 1, WATER = 2;
 
 export class Grains {
   constructor(soil, water) {
-    this.soil = soil; this.water = water; this.count = 0; this.containers = [];
+    this.soil = soil; this.water = water; this.count = 0; this.containers = []; this.solids = [];
     const f = k => new Float32Array(MAX * k);
     this.kind = new Uint8Array(MAX); this.p = f(3); this.v = f(3); this.vol = f(1); this.mix = f(4); this.age = f(1); this.seed = f(1); this.size = f(1);
     this.puffs = Array.from({ length: PUFFS }, () => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, gs: 0, r: 0, g: 0, b: 0, a: 0 })); this.pn = 0;
@@ -29,12 +29,12 @@ export class Grains {
   settle(kind, x, z, vol, e, k, g, m) {
     const i = this.soil.idx(x, z); if (i < 0) return;
     if (kind === WATER) this.water.add(i, vol);
-    else { this.soil.addAt(x, z, vol, e, k, g, m); this.landed += vol; if (m < 0.3 && Math.random() < 0.16) this.dust(x, this.soil.H[i], z, 0.5, e, k); }
+    else { this.soil.addAt(x, z, vol, e, k, g, m); this.landed += vol; if (m < 0.27 && Math.random() < 0.05) this.dust(x, this.soil.H[i], z, 0.45, e, k); }
   }
-  // Soil leaving a container. Split into parcels small enough to look like a stream.
-  pour(p, v, vol, e, k, g, m, area) {
-    const unit = this.count > MAX * 0.6 ? 0.006 : 0.0016, n = Math.min(6, Math.ceil(vol / unit)), sp = Math.sqrt(area) * 0.5;
-    for (let q = 0; q < n; q++) this.spawn(SOIL, p.x + (Math.random() - 0.5) * sp * 2, p.y + (Math.random() - 0.5) * 0.1, p.z + (Math.random() - 0.5) * sp * 2, v.x + (Math.random() - 0.5) * 0.35, v.y - Math.random() * 0.3, v.z + (Math.random() - 0.5) * 0.35, vol / n, e, k, g, m);
+  // Soil leaving a container, spread along the edge it pours over (vector w).
+  pour(p, v, vol, e, k, g, m, w) {
+    const unit = this.count > MAX * 0.6 ? 0.006 : 0.0013, n = Math.min(5, Math.ceil(vol / unit));
+    for (let q = 0; q < n; q++) { const r = Math.random() - 0.5; this.spawn(SOIL, p.x + w.x * r, p.y + w.y * r - Math.random() * 0.04, p.z + w.z * r, v.x + (Math.random() - 0.5) * 0.25, v.y - Math.random() * 0.25, v.z + (Math.random() - 0.5) * 0.25, vol / n, e, k, g, m); }
   }
   drop(p, v, vol, s = 0.4) { this.spawn(WATER, p.x + (Math.random() - 0.5) * 0.1, p.y, p.z + (Math.random() - 0.5) * 0.1, v.x + (Math.random() - 0.5) * s, v.y + (Math.random() - 0.3) * s, v.z + (Math.random() - 0.5) * s, vol); }
   // Splash: takes real water out of the cell and throws it.
@@ -51,9 +51,21 @@ export class Grains {
     const q = this.puffs[this.pn = (this.pn + 1) % PUFFS];
     q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.s = size; q.gs = grow; q.life = q.max = life; q.r = r; q.g = g; q.b = b; q.a = a; q.seed = Math.random();
   }
-  dust(x, y, z, s, e = 0, k = 0) {
-    const d = 0.75 + Math.random() * 0.25;
-    this.puff(x + (Math.random() - 0.5) * s, y + 0.1, z + (Math.random() - 0.5) * s, (Math.random() - 0.3) * 0.7, 0.35 + Math.random() * 0.5, (Math.random() - 0.5) * 0.7, 0.3 * s + 0.15, 0.7, 1.6 + Math.random() * 1.6, (0.78 - 0.3 * e) * d, (0.66 - 0.28 * e - 0.1 * k) * d, (0.48 - 0.22 * e - 0.1 * k) * d, 0.12);
+  dust(x, y, z, s, e = 0, k = 0) {              // thin haze, never a wall of fog
+    const d = 0.8 + Math.random() * 0.2;
+    this.puff(x + (Math.random() - 0.5) * s, y + 0.05, z + (Math.random() - 0.5) * s, (Math.random() - 0.3) * 0.6, 0.12 + Math.random() * 0.3, (Math.random() - 0.5) * 0.6, 0.2 * s + 0.1, 0.55, 1.1 + Math.random() * 1.3, (0.62 - 0.26 * e) * d, (0.5 - 0.22 * e - 0.08 * k) * d, (0.34 - 0.16 * e - 0.08 * k) * d, 0.05);
+  }
+  // Falling soil and spray slide off cabs, booms and wheel arches.
+  deflect(i, a) {
+    const { p, v } = this; _p.set(p[a], p[a + 1], p[a + 2]);
+    for (const b of this.solids) {
+      if (b.pos.distanceToSquared(_p) > b.radius * b.radius) continue;
+      for (const h of b.shapes) {
+        if (h.tool || (h.lk && h.lk.id === 'bed') || h.c.distanceToSquared(_p) > h.R * h.R) continue; const d = h.hit(_p, 0.02, _n); if (d <= 0 || d > 0.35) continue;
+        p[a] += _n.x * d; p[a + 1] += _n.y * d; p[a + 2] += _n.z * d; b.pointVel(_p, _l);
+        const vn = (v[a] - _l.x) * _n.x + (v[a + 1] - _l.y) * _n.y + (v[a + 2] - _l.z) * _n.z; if (vn < 0) { v[a] -= _n.x * vn * 1.15; v[a + 1] -= _n.y * vn * 1.15; v[a + 2] -= _n.z * vn * 1.15; v[a] += (Math.random() - 0.5) * 0.3; v[a + 2] += (Math.random() - 0.5) * 0.3; } return;
+      }
+    }
   }
 
   step(dt) {
@@ -64,6 +76,7 @@ export class Grains {
       const oy = p[a + 1];
       v[a] *= drag; v[a + 1] = v[a + 1] * drag - 9.81 * dt; v[a + 2] *= drag;
       p[a] += v[a] * dt; p[a + 1] += v[a + 1] * dt; p[a + 2] += v[a + 2] * dt; age[i] += dt;
+      if (this.solids.length) this.deflect(i, a);
       const x = p[a], y = p[a + 1], z = p[a + 2];
       let gone = false;
       for (const c of this.containers) {
@@ -73,7 +86,7 @@ export class Grains {
         if (!c.contains(_l)) continue;
         const s = c.surface(_l.x, _l.z); if (_l.y > s + 0.02 || _l.y < s - 0.6) continue;
         _n.set(0, 1, 0).transformDirection(c.mat);
-        if (_n.y < 0.15 || v[a] * _n.x + v[a + 1] * _n.y + v[a + 2] * _n.z > 0.5) continue;
+        if (_n.y < 0.15 || (v[a] - c.vel.x) * _n.x + (v[a + 1] - c.vel.y) * _n.y + (v[a + 2] - c.vel.z) * _n.z > 0.1) continue;
         if (wet) c.water += vol[i]; else c.add(_l.x, _l.z, vol[i], mix[b], mix[b + 1], mix[b + 2], mix[b + 3]);
         gone = true; break;
       }
