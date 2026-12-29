@@ -1,0 +1,207 @@
+// Deformable ground: bedrock + compact soil + loose soil on a 512x512 grid of 20 cm cells.
+//
+//  - Digging turns compact soil into loose soil and it swells by 20 %, as real ground does.
+//  - Loose soil avalanches. It starts to slide at a steeper angle than the one it stops at
+//    (static/dynamic friction hysteresis), and both angles depend on grain type and moisture:
+//    damp sand stands up, dry sand runs, saturated sand slumps.
+//  - Compact walls stand steeply but fail once they pass their cohesion limit.
+//  - Every operation conserves mass.
+import { height, geology, grassiness, HALF } from './worldgen.js';
+import { clamp } from './noise.js';
+
+export const N = 512, DX = 0.2, CELL = DX * DX, TILE = 16, TN = N / TILE, BULK = 1.2;
+export const RHO = 1650;                       // loose soil density, kg/m3
+const DIAG = Math.SQRT2 * DX;
+
+export class Soil {
+  constructor() {
+    const n = N * N, f = () => new Float32Array(n);
+    this.R = f(); this.C = f(); this.L = f(); this.H = f();
+    this.E = f(); this.K = f(); this.G = f();  // loose composition: earth, clay, gravel (rest is sand)
+    this.M = f();                              // moisture 0..1
+    this.F = f();                              // fluidity: recently moving grains
+    this.grass = f();
+    this.H0 = f(); this.zs = f(); this.zg = f();
+    this.act = new Uint8Array(TN * TN);
+    this.dirtyH = new Uint8Array(TN * TN).fill(1);
+    this.dirtyM = new Uint8Array(TN * TN).fill(1);
+    this.matA = new Uint8Array(n * 4); this.matB = new Uint8Array(n * 4);
+    this.tmp = { e: 0, k: 0, g: 0, m: 0, v: 0 };
+    this.erase = [];                           // cells whose tyre marks must be wiped
+    this.frame = 0; this.slide = 0; this.moistRow = 0;
+    for (let j = 0, i = 0; j < N; j++) for (let k = 0; k < N; k++, i++) {
+      const x = (k + 0.5) * DX - HALF, z = (j + 0.5) * DX - HALF, y = height(x, z), g = geology(x, z);
+      this.zs[i] = g.sand; this.zg[i] = g.gravel; this.H0[i] = y; this.H[i] = y;
+      this.R[i] = Math.min(y - 1.2, -4.2 + 0.03 * Math.abs(x));
+      const loose = 0.03 + 0.5 * g.sand * clamp((y > 0.02 ? 0.35 : 0.2)) + 0.04 * g.gravel;
+      this.L[i] = loose; this.C[i] = y - loose;
+      this.M[i] = 0.18 + 0.1 * (1 - g.sand);
+      this.grass[i] = grassiness(x, z, g.sand, g.gravel);
+      this.strata(i, 0); this.E[i] = this.tmp.e; this.K[i] = this.tmp.k; this.G[i] = this.tmp.g;
+    }
+  }
+
+  // Ground composition `d` metres below the original surface.
+  strata(i, d) {
+    const s = this.zs[i], g = this.zg[i], t = this.tmp;
+    let e, k, v;
+    if (d < 0.32) { e = 1 - g; k = 0; v = g; }
+    else if (d < 1.9) { const a = clamp((d - 0.32) * 5); e = 0.25 + 0.75 * (1 - a); k = 0.75 * a; v = 0; }
+    else { e = 0.15; k = 0.25; v = 0.45; }
+    const q = 1 - s;
+    t.e = e * q; t.k = k * q; t.g = v * q + s * (((this.H0[i] - d) * 1.7 % 1 + 1) % 1 < 0.12 ? 0.35 : 0.03);
+    return t;
+  }
+
+  idx(x, z) {
+    const k = Math.floor((x + HALF) / DX), j = Math.floor((z + HALF) / DX);
+    return k < 2 || j < 2 || k > N - 3 || j > N - 3 ? -1 : j * N + k;
+  }
+  heightAt(x, z) {
+    let u = (x + HALF) / DX - 0.5, v = (z + HALF) / DX - 0.5;
+    u = u < 0 ? 0 : u > N - 1.001 ? N - 1.001 : u; v = v < 0 ? 0 : v > N - 1.001 ? N - 1.001 : v;
+    const k = u | 0, j = v | 0, fx = u - k, fz = v - j, i = j * N + k, H = this.H;
+    return (H[i] * (1 - fx) + H[i + 1] * fx) * (1 - fz) + (H[i + N] * (1 - fx) + H[i + N + 1] * fx) * fz;
+  }
+  normalAt(x, z, out, r = DX) {
+    const dx = this.heightAt(x + r, z) - this.heightAt(x - r, z), dz = this.heightAt(x, z + r) - this.heightAt(x, z - r);
+    return out.set(-dx, 2 * r, -dz).normalize();
+  }
+  touch(i, matter = true) {
+    const t = ((i / N | 0) >> 4) * TN + ((i % N) >> 4);
+    if (this.act[t] < 24) this.act[t] = 24;
+    this.dirtyH[t] = 1; if (matter) this.dirtyM[t] = 1;
+  }
+
+  mix(i, a, e, k, g, m) {                      // blend material of thickness a into the top layer
+    const l = this.L[i], w = a / ((l < 0.18 ? l : 0.18) + a + 1e-6);
+    this.E[i] += (e - this.E[i]) * w; this.K[i] += (k - this.K[i]) * w;
+    this.G[i] += (g - this.G[i]) * w; this.M[i] += (m - this.M[i]) * w;
+  }
+  loosen(i, a) {                               // compact -> loose in place
+    const max = this.C[i] - this.R[i]; if (a > max) a = max; if (a <= 0) return 0;
+    const t = this.strata(i, Math.max(0, this.H0[i] - this.C[i]));
+    this.mix(i, a * BULK, t.e, t.k, t.g, Math.max(this.M[i], 0.3));
+    this.C[i] -= a; this.L[i] += a * BULK; this.H[i] = this.C[i] + this.L[i];
+    this.grass[i] = Math.max(0, this.grass[i] - a * 12);
+    return a;
+  }
+  compact(i, a) {                              // loose -> compact under a wheel or track
+    const l = this.L[i]; if (a > l) a = l; if (a <= 0) return;
+    this.L[i] -= a; this.C[i] += a / BULK; this.H[i] = this.C[i] + this.L[i];
+  }
+  // Remove up to `a` metres from the top. Returns swollen (loose) volume and composition in tmp.
+  cut(i, a) {
+    const t = this.tmp; let need = a - this.L[i];
+    if (need > 0) this.loosen(i, need / BULK + 0.002);
+    if (a > this.L[i]) a = this.L[i];
+    if (a < 0) a = 0;
+    this.L[i] -= a; this.H[i] = this.C[i] + this.L[i];
+    t.e = this.E[i]; t.k = this.K[i]; t.g = this.G[i]; t.m = this.M[i]; t.v = a * CELL;
+    if (a > 1e-4) { this.grass[i] = Math.max(0, this.grass[i] - a * 14); this.touch(i); if (a > 0.004) this.wipe(i); }
+    return t;
+  }
+  add(i, v, e, k, g, m) {
+    const a = v / CELL; if (a <= 0) return;
+    this.mix(i, a, e, k, g, m);
+    this.L[i] += a; this.H[i] = this.C[i] + this.L[i]; this.F[i] = 1;
+    this.grass[i] = Math.max(0, this.grass[i] - a * 10); this.touch(i);
+    if (a > 0.006) this.wipe(i);
+  }
+  addAt(x, z, v, e, k, g, m) {                 // spread over the four nearest cells
+    const u = clamp((x + HALF) / DX - 0.5, 2, N - 4), w = clamp((z + HALF) / DX - 0.5, 2, N - 4);
+    const a = u | 0, b = w | 0, fx = u - a, fz = w - b, i = b * N + a;
+    this.add(i, v * (1 - fx) * (1 - fz), e, k, g, m); this.add(i + 1, v * fx * (1 - fz), e, k, g, m);
+    this.add(i + N, v * (1 - fx) * fz, e, k, g, m); this.add(i + N + 1, v * fx * fz, e, k, g, m);
+  }
+  wipe(i) { if (this.erase.length < 700) this.erase.push(i); }
+
+  // Tangent of the angle at which loose soil in this cell comes to rest.
+  repose(i) {
+    const m = this.M[i], base = 0.62 + 0.14 * this.E[i] + 0.2 * this.K[i] + 0.16 * this.G[i];
+    // Capillary bridges peak in damp soil and vanish when it is dry or saturated.
+    const c = m < 0.45 ? 1 + 1.25 * m : m < 0.8 ? 1.56 - (m - 0.45) * 1.9 : 0.9 - (m - 0.8) * 1.9;
+    return base * (this.G[i] > 0.6 ? 1 : c);
+  }
+  wallLimit(i) {                               // how steep compact soil can stand
+    const s = this.zs[i], m = this.M[i];
+    return (3.4 - 2.1 * s) * (m > 0.8 ? 1 - (m - 0.8) * 3.4 : 1);
+  }
+
+  slip(a, b, dist) {
+    const H = this.H; let d = H[a] - H[b], s = a, t = b;
+    if (d < 0) { d = -d; s = b; t = a; }
+    if (d < 0.3 * dist) return;
+    if (this.L[s] > 1e-4) {
+      const F = this.F, stop = this.repose(s) * dist;
+      const thr = stop * (1.22 - 0.22 * (F[s] > F[t] ? F[s] : F[t]));
+      if (d > thr) {
+        let q = (d - stop) * 0.21; if (q > this.L[s]) q = this.L[s];
+        if (q > 1e-5) {
+          this.mix(t, q, this.E[s], this.K[s], this.G[s], this.M[s]);
+          this.L[s] -= q; H[s] -= q; this.L[t] += q; H[t] += q;
+          if (q > 0.0006) { F[s] = 1; F[t] = 1; this.slide += q; }
+          this.grass[t] = Math.max(0, this.grass[t] - q * 5);
+          this.touch(s); this.touch(t);
+        }
+      }
+    }
+    const wall = this.C[s] - H[t];
+    if (wall > 0.25 * dist && wall > this.wallLimit(s) * dist) {
+      this.loosen(s, Math.min(0.05, (wall - this.wallLimit(s) * dist) * 0.3)); this.F[s] = 1; this.touch(s);
+    }
+  }
+
+  relax() {
+    const act = this.act, F = this.F, flip = this.frame++ & 1; this.slide = 0;
+    for (let q = 0; q < TN * TN; q++) {
+      const t = flip ? TN * TN - 1 - q : q;
+      if (!act[t]) continue;
+      act[t]--;
+      const tz = t / TN | 0, tx = t % TN;
+      const x0 = Math.max(2, tx * TILE), x1 = Math.min(N - 3, tx * TILE + TILE), z0 = Math.max(2, tz * TILE), z1 = Math.min(N - 3, tz * TILE + TILE);
+      for (let b = z0; b < z1; b++) {
+        const j = flip ? z1 - 1 - (b - z0) : b;
+        for (let a = x0; a < x1; a++) {
+          const i = j * N + (flip ? x1 - 1 - (a - x0) : a);
+          this.slip(i, i + 1, DX); this.slip(i, i + N, DX);
+          this.slip(i, i + N + 1, DIAG); this.slip(i + 1, i + N, DIAG);
+          F[i] *= 0.9;
+        }
+      }
+      this.dirtyM[t] = 1;
+    }
+  }
+
+  // Wetting by water, capillary spread and slow drying; a band of rows per call.
+  moisture(W, rain, dt) {
+    const M = this.M, H = this.H, rows = 16;
+    for (let n = 0; n < rows; n++) {
+      const j = this.moistRow = this.moistRow >= N - 3 ? 2 : this.moistRow + 1;
+      for (let k = 2; k < N - 2; k++) {
+        const i = j * N + k; let m = M[i], o = m;
+        if (W[i] > 0.004) m += (1 - m) * 0.3;
+        else {
+          let s = 0;                           // capillary rise from wetter neighbours
+          for (const q of [i - 1, i + 1, i - N, i + N]) { const y = H[q] + W[q] + 0.5 - H[i]; if (M[q] > m && y > 0) s += (M[q] * 0.86 - m) * (y > 0.5 ? 1 : y * 2); }
+          if (s > 0) m += s * 0.05;
+          m += rain * 0.02 * (1 - m);
+          m -= (m - 0.16) * 0.0012;
+        }
+        if (Math.abs(m - o) > 2e-4) { M[i] = m; const t = (j >> 4) * TN + (k >> 4); this.dirtyM[t] = 1; if (m > 0.75 && o <= 0.75) this.touch(i); }
+      }
+    }
+  }
+
+  pack(t) {                                    // sim fields -> texture bytes for one tile
+    const tz = t / TN | 0, tx = t % TN, A = this.matA, B = this.matB;
+    for (let j = tz * TILE; j < tz * TILE + TILE; j++) for (let k = tx * TILE; k < tx * TILE + TILE; k++) {
+      const i = j * N + k, p = i * 4, l = clamp(this.L[i] * 30);
+      let e = this.E[i], c = this.K[i], g = this.G[i];
+      if (l < 1) { const s = this.strata(i, Math.max(0, this.H0[i] - this.C[i])); e = s.e + (e - s.e) * l; c = s.k + (c - s.k) * l; g = s.g + (g - s.g) * l; }
+      A[p] = e * 255; A[p + 1] = c * 255; A[p + 2] = g * 255; A[p + 3] = clamp(this.L[i] * 8) * 255;
+      B[p] = this.M[i] * 255; B[p + 1] = this.grass[i] * 255; B[p + 2] = this.F[i] * 255; B[p + 3] = 0;
+    }
+  }
+  volume() { let v = 0; for (let i = 0; i < N * N; i++) v += this.L[i] + this.C[i] * BULK; return v * CELL; } // loose-equivalent m3
+}

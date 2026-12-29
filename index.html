@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quarry Works</title>
+<meta name="claude:search" content="Quarry Works is a 3D heavy equipment simulator that runs in the browser. Drive an excavator, wheel loader, dump truck, bulldozer and farm tractor on a site with fully deformable sand, soil and flowing water. Dig, haul, grade, plough or breach a dam and watch the flood. Realistic look; a digger game, construction sandbox and physics playground.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Quarry site, 3D view"></canvas>
+
+<div id="hud" hidden>
+  <section id="jobs" class="plate" aria-label="Site jobs">
+    <button id="jobsToggle" aria-expanded="true">Site jobs</button>
+    <ol id="jobList"></ol>
+  </section>
+  <nav id="tools" class="plate" aria-label="View and site options">
+    <button id="bCam" title="Camera (C)">View: <b id="camName">Chase</b></button>
+    <button id="bTime" title="Time of day (T)">Light: <b id="timeName">Morning</b></button>
+    <button id="bRain" title="Rain (N)" aria-pressed="false">Rain: <b>off</b></button>
+    <button id="bSound" title="Sound (M)" aria-pressed="true">Sound: <b>on</b></button>
+    <button id="bHelp" title="Controls (F1)">Controls</button>
+  </nav>
+  <div id="note" role="status" class="plate" hidden></div>
+  <section id="dash" class="plate" aria-label="Instruments">
+    <h2 id="mName"></h2>
+    <dl>
+      <div><dt>Engine load</dt><dd><i class="bar"><b id="gLoad"></b></i></dd></div>
+      <div id="payRow"><dt>Payload</dt><dd><span id="gPay"></span><i class="bar"><b id="gPayBar"></b></i></dd></div>
+      <div><dt>Speed</dt><dd id="gSpeed"></dd></div>
+      <div><dt>Tilt</dt><dd id="gTilt"></dd></div>
+      <div id="edgeRow"><dt>Edge height</dt><dd id="gEdge"></dd></div>
+      <div><dt>Ground</dt><dd id="gSoil"></dd></div>
+    </dl>
+  </section>
+  <section id="keys" class="plate" aria-label="Controls for this machine"></section>
+  <div id="fleet" role="tablist" aria-label="Machines"></div>
+  <div id="touch" hidden>
+    <div class="stick" id="sL"><i></i><span>Drive</span></div>
+    <div class="pads"><button data-ax="slew" data-v="-1" id="tA1">Slew left</button><button data-ax="slew" data-v="1" id="tA2">Slew right</button><button data-ax="stick" data-v="1" id="tB1">Stick out</button><button data-ax="stick" data-v="-1" id="tB2">Stick in</button></div>
+    <div class="stick" id="sR"><i></i><span>Arm</span></div>
+  </div>
+</div>
+
+<main id="start">
+  <div>
+    <h1>Quarry Works</h1>
+    <p>Five machines, one site, and ground that really moves. Sand avalanches at its angle of repose, wet soil holds a wall, water finds the lowest gap and tears it wider.</p>
+    <p id="load" role="status"><i class="bar"><b id="loadBar"></b></i><span id="loadText">Loading engine</span></p>
+    <div id="startRow" hidden>
+      <button id="go">Start work</button>
+      <label for="quality">Detail <select id="quality"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select></label>
+    </div>
+  </div>
+</main>
+
+<dialog id="help">
+  <h2>Controls</h2>
+  <div id="helpBody"></div>
+  <button id="helpClose">Back to work</button>
+</dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+# Quarry Works
+
+A 3D heavy-equipment simulator for the browser. Drive an excavator, dump truck, wheel loader, bulldozer and farm tractor on a site where the ground and the water are simulated, not animated.
+
+## Run it
+
+```
+npm start        # then open http://localhost:8080
+npm test         # physics checks, about 15 seconds
+```
+
+There is nothing to install or build: plain ES modules, with Three.js in `vendor/`. It needs a browser with WebGL 2 and Node 20 or newer for the server and tests.
+
+## Controls
+
+| Keys | Action |
+| --- | --- |
+| W S A D | Drive and steer |
+| 1 to 5 | Switch machine |
+| I K | Boom, arms, blade or dump body up / down |
+| J L | Bucket curl / dump |
+| O P | Excavator stick out / in, ripper or plough down / up |
+| Q E | Swing the excavator cab |
+| G | Dozer: hold blade height |
+| C, T, N, M | View, time of day, rain, sound |
+| R | Set a rolled machine upright |
+| F1 | Full list |
+
+Drag to look and scroll to zoom. Gamepads and touch screens work too.
+
+## How the physics works
+
+- **Soil** (`js/soil.js`): a 512 × 512 grid of 0.2 m cells, each with a compact and a loose layer, a mix of sand, clay-earth and gravel, and moisture. Digging swells soil by 20%, wheels and tracks press it back. Loose slopes avalanche at an angle of repose that depends on moisture; compact banks stand until they are undercut.
+- **Water** (`js/water.js`): shallow-water equations (local inertial form) with Manning friction. Fast flow erodes the bed, carries silt and drops it where it slows, so a small notch in the dam becomes a breach.
+- **Falling material** (`js/grains.js`, `js/container.js`): soil and water in the air are parcels with real volume. Loads in buckets and bodies slide as the container tilts or accelerates, and spill over the edges.
+- **Machines** (`js/machine.js`, `js/machines.js`): rigid chassis on wheels or tracks with traction from soil shear strength, jointed arms driven by force-limited hydraulics, and digging resistance from the soil in front of the cutting edge. The weight of a load shifts the balance, so machines can tip.
+- **Loose objects** (`js/rigid.js`): rocks, logs, barrels, cones and crates collide, float or sink by buoyancy.
+
+Soil and water volumes are conserved, and the tests check that.
