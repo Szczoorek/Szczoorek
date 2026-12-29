@@ -21,4 +21,4 @@ APK jest podpisywany lokalnym kluczem debug. Wersja zbudowana na innym komputerz
 więc przed jej instalacją trzeba odinstalować poprzednią.
 
 Kod odczytu stron jest w `core/…/Parsers.kt`. Gdy portal zmieni układ, aplikacja pokaże
-„nie działa stron: N”, a `liveCheck` wskaże, która strona zawiodła.
+„błędy: N”, a `liveCheck` wskaże, która strona zawiodła.

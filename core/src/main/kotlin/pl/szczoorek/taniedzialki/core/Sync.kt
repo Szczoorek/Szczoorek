@@ -134,7 +134,7 @@ object Show {
         l.kind == Kind.KOWR -> "Cenę i wadium sprawdź w ogłoszeniu KOWR."
         suspicious(l) -> "Podejrzanie tanio. To może być dzierżawa, udział albo błąd w ogłoszeniu."
         l.kind == Kind.ROD -> "Ogródek ROD: kupujesz prawo do działki, nie własność ziemi."
-        (l.kind == Kind.ROLNA || l.kind == Kind.LESNA) && (l.areaM2 ?: Int.MAX_VALUE) < 3000 ->
+        (l.kind == Kind.ROLNA || l.kind == Kind.LESNA || l.kind == Kind.REKREACYJNA) && (l.areaM2 ?: Int.MAX_VALUE) < 3000 ->
             "Zapytaj, czy działka ma własny numer i księgę wieczystą, czy to tylko udział."
         else -> null
     }

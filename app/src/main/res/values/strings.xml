@@ -9,12 +9,12 @@
     <string name="tab_count">%1$s (%2$d)</string>
     <string name="refresh">Odśwież</string>
     <string name="about">O aplikacji</string>
-    <string name="about_text">Aplikacja raz dziennie, rano, pobiera ogłoszenia z Adresowo i CenaDziałki (OLX, Otodom, Morizon, Nieruchomości-online) oraz terminy przetargów KOWR z serwisu Parselo.\n\nPokazuje tylko to, co przy ostatnim odświeżeniu było jeszcze na liście. Sprzedający czasem nie usuwa sprzedanej działki od razu, więc zawsze zadzwoń i zapytaj.\n\nOdległości są w linii prostej, a położenie bywa przybliżone do miejscowości.\n\nPrzed wpłatą zaliczki sprawdź księgę wieczystą, dojazd i w gminie, co wolno postawić na działce.</string>
+    <string name="about_text">Aplikacja raz dziennie, rano, pobiera ogłoszenia z Adresowo i CenaDziałki (OLX, Otodom, Morizon, Nieruchomości-online) oraz terminy przetargów KOWR z serwisu Parselo.\n\nPokazuje tylko to, co przy ostatnim odświeżeniu było jeszcze na liście. Sprzedający czasem nie usuwa sprzedanej działki od razu, więc zawsze zadzwoń i zapytaj.\n\nLiczba „błędy” przy godzinie odświeżenia mówi, ilu stron nie udało się pobrać. Ich poprzednie oferty zostają najwyżej 3 dni.\n\nOdległości są w linii prostej, a położenie bywa przybliżone do miejscowości.\n\nPrzed wpłatą zaliczki sprawdź księgę wieczystą, dojazd i w gminie, co wolno postawić na działce.</string>
     <string name="refreshing">Pobieram ogłoszenia…</string>
     <string name="waiting_for_network">Czekam na internet…</string>
     <string name="never_refreshed">Jeszcze nie odświeżono</string>
     <string name="refreshed">Odświeżono: %1$s</string>
-    <string name="refreshed_partly">Odświeżono: %1$s (nie działa stron: %2$d)</string>
+    <string name="refreshed_partly">Odświeżono: %1$s · błędy: %2$d</string>
     <string name="refresh_failed">Nie udało się pobrać ogłoszeń. Spróbuj później.</string>
     <string name="no_browser">Brak przeglądarki, która otworzy ten adres.</string>
     <string name="up_to">do %1$s</string>
