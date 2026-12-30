@@ -41,7 +41,7 @@ test('a dam break follows the Ritter solution, and water in a tank sloshes at th
 });
 
 test('wheels sink into loose sand, tracks much less, and soft ground slows a truck down', () => {
-  const go = (id, loose) => { const { s, run } = pad(loose, { props: false }), m = s.machines.find(o => o.spec.id === id); s.machines.forEach((o, k) => { if (o !== m) { o.body.pos.set(-40 + k * 8, 3, 44); o.body.update(); } }); m.on = true; m.body.pos.set(-15, 2.9, 0); m.body.quat.identity(); m.body.update(); run(90); m.in = { drive: 1, fast: 1 }; run(240); let low = 1; cells(5, i => { low = Math.min(low, s.soil.H[i]); }); return { v: m.speed, rut: 1 - low }; };
+  const go = (id, loose) => { const { s, run } = pad(loose, { props: false }), m = s.machines.find(o => o.spec.id === id); s.machines.forEach((o, k) => { if (o !== m) { o.body.pos.set(-40 + k * 8, 3, 44); o.body.update(); } }); m.on = true; m.body.pos.set(-15, 2.9, 0); m.body.quat.identity(); m.body.update(); run(90); m.in = { drive: 1, fast: 1 }; run(360); let low = 1; cells(5, i => { low = Math.min(low, s.soil.H[i]); }); return { v: m.speed, rut: 1 - low }; };
   const hard = go('truck', 0.01), soft = go('truck', 0.4), track = go('dozer', 0.4);
   assert.ok(hard.rut < 0.01 && soft.rut > 0.05 && soft.rut < 0.2, `truck ruts ${hard.rut.toFixed(3)} and ${soft.rut.toFixed(3)} m`); assert.ok(track.rut < soft.rut * 0.8, `dozer ${track.rut.toFixed(3)} m`); assert.ok(soft.v < hard.v * 0.85, `${soft.v.toFixed(1)} against ${hard.v.toFixed(1)} m/s`);
 });

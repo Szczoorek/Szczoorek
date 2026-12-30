@@ -12,6 +12,7 @@ import { Body, FENCE } from './rigid.js';
 import { Shape } from './shapes.js';
 import { DX, CELL, N } from './soil.js';
 import { clamp, lerp } from './noise.js';
+import { Engine } from './engine.js';
 
 const V = () => new Vector3();
 const a = V(), b = V(), c = V(), d = V(), f = V(), p = V(), up = V(), fwd = V(), lat = V(), nr = V(), t1 = V(), t2 = V(), e1 = V(), e2 = V(), e3 = V(), h1 = V(), h2 = V();
@@ -36,7 +37,7 @@ export class Machine {
     for (const s of this.body.shapes) { let l = s.lk; s.moves = false; while (l) { if (l.axis) s.moves = true; l = l.parent === -1 ? null : this.link(l.parent); } s.area = s.type === 0 ? 8 * (s.h[0] * s.h[1] + s.h[1] * s.h[2] + s.h[0] * s.h[2]) / s.pts.p.length : 0; if (s.wheel && s.type === 1) s.unit = this.units.reduce((a, b) => { const d = u => u.lk === s.lk ? u.pv.distanceTo(t1.setFromMatrixPosition(s.lm)) : 99; return d(b) < d(a) ? b : a; }); } this.com = V(); this.origin = new Vector3(x, y + 0.03, z); this.frame = new Matrix4();
     let vol = 0; for (const k of this.colliders) vol += 4.19 * k.s.r ** 3; this.body.solid = Math.min(0.9, (spec.mass / (spec.density || 3800)) / vol);
     this.containers = []; this.tools = (spec.tools || []).map(o => new o.type(this, o));
-    this.rpm = 0; this.loadF = 0; this.hyd = 0; this.dig = 0; this.marks = []; this.grade = null; this.steer = 0; this.stuck = 0;
+    this.engine = new Engine(spec); this.wantF = 0; this.pushF = 0; this.rp = V(); this.rh = V(); this.rpm = 0; this.loadF = 0; this.hyd = 0; this.dig = 0; this.marks = []; this.grade = null; this.steer = 0; this.stuck = 0;
     this.pose(1 / 120); this.composite();
     this.body.pos.copy(this.com).applyQuaternion(this.body.quat).add(this.origin); this.body.update(); this.pose(1 / 120);
   }
@@ -70,7 +71,7 @@ export class Machine {
     }
     this.stall = (this.stall || 0) + (stall - (this.stall || 0)) * 0.15; for (const l of this.links) l.po = l.q;
     // One engine feeds everything: pumps slow when the oil works hard or the engine is only idling.
-    const P = this.spec.power * 0.85, need = W + (this.pull || 0), rev = clamp(0.86 + (this.rpm - 0.3) * 0.5, 0.86, 1); this.share += (Math.min(rev, need > P ? Math.max(0.4, P / need) : 1) - this.share) * 0.12; this.press0 = W / P;
+    const P = Math.min(this.spec.power * 0.85, Math.max(this.engine.oil, 1)), need = W + (this.pull || 0), rev = clamp(this.engine.n / 1650, 0.35, 1); this.pumpW = W; this.share += (Math.min(rev, need > P ? Math.max(0.4, P / need) : 1) - this.share) * 0.12; this.press0 = W / P;
     this.hyd += (Math.min(1.5, work) - this.hyd) * 0.1;
   }
   angle(l) { return l.q - (l.comp ? l.comp * this.link(l.parent).q : 0); }
@@ -99,13 +100,15 @@ export class Machine {
     else if (s.track !== undefined) { e1.set(1, 0, 0).transformDirection(l.world); e2.subVectors(q, s.c); out.addScaledVector(e1, this.track[s.track].v * (e2.dot(e3.set(0, 1, 0).transformDirection(l.world)) > 0 ? 1 : -1)); }
     return out;
   }
+  swing(l, q, out) { m4.copy(l.world).invert(); e1.copy(q).applyMatrix4(m4); out.copy(e1).applyMatrix4(l.local).sub(e1.applyMatrix4(l.prevL)).divideScalar(this.pdt); return out.lengthSq() > 64 ? out.set(0, 0, 0) : out.applyQuaternion(this.body.quat); }
   lean(link, point, force) { for (let l = link; l; l = l.parent === -1 ? null : this.link(l.parent)) if (l.input && l.tmax) { b.setFromMatrixPosition(l.world); d.copy(AX[l.axis]).transformDirection(l.world); l.ext += c.subVectors(point, b).cross(force).dot(d); } }
   // Steelwork against soil: a bearing force with a limit, and loose soil is shoved aside.
   press(link, q, vel, ar, wall) {
     const { soil } = this.world, i = soil.idx(q.x, q.z); if (i < 0) return; const pen = soil.heightAt(q.x, q.z) - q.y; if (pen <= 0.01) return;
     const cf = clamp(1 - soil.L[i] / pen), cap = lerp(45e3, 380e3, cf) * ar * (1 + pen * 2), vh = Math.hypot(vel.x, vel.z);
     if (wall) soil.normalAt(q.x, q.z, nr); else nr.set(0, 1, 0);
-    const vn = vel.dot(nr), Fn = clamp(pen * nr.y * 9e5 * ar - vn * 2.2e5 * ar, 0, cap); f.copy(nr).multiplyScalar(Fn); f.x -= vel.x / (vh + 0.1) * Fn * 0.45; f.z -= vel.z / (vh + 0.1) * Fn * 0.45; this.react(link, q, f);
+    const vn = vel.dot(nr); if (vn < -0.35 && pen < 0.08) this.world.hit(q, -vn, 900, 'steel', soil.L[i] > 0.05 ? 'sand' : 'earth', this.body);
+    const Fn = clamp(pen * nr.y * 9e5 * ar - vn * 2.2e5 * ar, 0, cap); f.copy(nr).multiplyScalar(Fn); f.x -= vel.x / (vh + 0.1) * Fn * 0.45; f.z -= vel.z / (vh + 0.1) * Fn * 0.45; this.react(link, q, f);
     if (soil.L[i] > 0.003) {
       if (vh > 0.08) { const s = Math.min(pen * 0.35, 0.03, soil.L[i]), t = soil.cut(i, s); soil.shed(q.x, q.z, vel.x / vh, vel.z / vh, t.v, t.e, t.k, t.g, t.m); }
       else if (vel.y < -0.02) { soil.compact(i, Math.min(soil.L[i] * 0.15, 0.01)); soil.touch(i); }
@@ -147,8 +150,23 @@ export class Machine {
       xx += m * (Y * Y + Z * Z) + k * (s[1] ** 2 + s[2] ** 2); yy += m * (X * X + Z * Z) + k * (s[0] ** 2 + s[2] ** 2); zz += m * (X * X + Y * Y) + k * (s[0] ** 2 + s[1] ** 2);
       xy -= m * X * Y; xz -= m * X * Z; yz -= m * Y * Z;
     }
-    const B = this.body; d.subVectors(c, this.com).applyQuaternion(B.quat); B.pos.add(d); B.vel.add(t1.crossVectors(B.ang, d)); this.com.copy(c);
+    const B = this.body; this.recoil(M, c); d.subVectors(c, this.com).applyQuaternion(B.quat); B.pos.add(d); B.vel.add(t1.crossVectors(B.ang, d)); this.com.copy(c);
     B.mass = M; B.im = 1 / M; B.I.set(xx, xy, xz, xy, yy, yz, xz, yz, zz); B.iIl.copy(B.I).invert(); this.weight = M * 9.81;
+  }
+
+  // Moving arms carry momentum. Whatever they gain the chassis loses, so a digger rocks when the boom stops and
+  // its tracks feel the swing. Cushion valves and oil springiness spread each jolt over about a fifth of a second.
+  // Bending the hinge does the same, and drags the front tyres sideways. At a crawl the rear frame is taken to stay
+  // put, which is what the steering aids count on.
+  recoil(M, com) {
+    this.hinge = clamp((Math.abs(this.speed) - 1) / 1.5);
+    const B = this.body, P = h1.set(0, 0, 0), L = h2.set(0, 0, 0), add = (m, l, pt, box) => {
+      if (!l.moving) return; e1.copy(pt).applyMatrix4(l.local); e2.copy(pt).applyMatrix4(l.prevL); e2.subVectors(e1, e2).divideScalar(this.pdt); e2.multiplyScalar(l.turn); P.addScaledVector(e2, m); e1.sub(com); L.addScaledVector(e3.crossVectors(e1, e2), m);
+      for (let k = l; k && k.axis; k = k.parent === -1 ? null : this.link(k.parent)) { const y = k.axis === 'y', w = (k.wv || 0) * l.turn; L[y ? 'y' : 'z'] += w * m / 12 * (box[0] ** 2 + (y ? box[2] : box[1]) ** 2); }
+    };
+    for (const l of this.links) { l.moving = false; l.turn = l.id === 'artic' ? this.hinge : l.parent !== -1 ? this.link(l.parent).turn : 1; if (l.axis) { const q = this.angle(l); l.wv = (q - (l.aq ?? q)) / this.pdt; l.aq = q; if (Math.abs(l.wv) > 4) l.wv = 0; } if (l.axis && Math.abs(l.wv) > 1e-5) l.moving = true; else if (l.parent !== -1 && l.parent !== undefined) l.moving = this.link(l.parent).moving; }
+    for (const l of this.links) if (l.mass) add(l.mass, l, l.comV, l.box); for (const k of this.containers) { const m = k.mass(); if (m > 1) add(m, k.link, t1.set(0, k.comY ?? -0.3, 0).applyMatrix4(k.frame), [1, 0.7, 1.2]); }
+    P.sub(this.rp).multiplyScalar(0.04); L.sub(this.rh).multiplyScalar(0.04); this.rp.add(P); this.rh.add(L); B.vel.addScaledVector(P.applyQuaternion(B.quat), -1 / M); B.ang.sub(L.applyQuaternion(B.quat).applyMatrix3(B.iI));
   }
 
   // Pivoting axles and walking beams: a pair of wheels settles until both carry the same load.
@@ -183,15 +201,16 @@ export class Machine {
 
   // Tilt aid on the loader. The lean is compared with the angle at which the machine, with this load at
   // this height, would go over. It eases off in turns, then lowers the arms, then refuses to drive further into it.
-  steady(th, st, dt) {
-    const S = this.spec, e = this.frame.elements, C = this.com, h = Math.max(0.6, C.y), A = this.aid || (this.aid = { r: 0, last: 0, bar: 0, turn: 9, low: false }); A.low = false; A.turn = 9; A.aim = null; if (!this.on || !this.assist) { A.bar = 0; return th; }
+  steady(th, st, dt, vm) {
+    const v = this.speed, S = this.spec, e = this.frame.elements, C = this.com, h = Math.max(0.6, C.y), A = this.aid || (this.aid = { r: 0, last: 0, bar: 0, turn: 9, low: false }); const cap = (q, m) => v * q > (m + 0.1) * Math.abs(q) ? 0 : sgn(q) * Math.min(Math.abs(q), m / vm); // brakes when over it
+    A.low = false; A.turn = 9; A.aim = null; if (!this.on || !this.assist) { A.bar = 0; return th; }
     A.turn = 3.2 / h; const roll = Math.abs(Math.asin(clamp(e[9], -1, 1))) / Math.atan(0.95 / h), pitch = Math.asin(clamp(e[1], -1, 1)), nose = Math.abs(pitch) / Math.atan((pitch < 0 ? 1.45 - C.x : C.x + 1.5) / h), r = Math.max(roll, nose);
-    A.r += (r - A.r) * 0.2; const v = this.speed; A.low = A.r > 0.38;
-    if (A.r > 0.5 && !A.bar && A.r > A.last + 1e-4 && Math.abs(v) > 0.05) A.bar = Math.sign(v); if (A.r < 0.42) A.bar = 0; A.last = A.r;
+    A.r += (r - A.r) * 0.2; A.low = A.r > 0.38;
+    if (A.r > 0.44 && !A.bar && A.r > A.last + 1e-4 && Math.abs(v) > 0.05) A.bar = Math.sign(v); if (A.r < 0.4) A.bar = 0; A.last = A.r;
     if (A.r > 0.38) this.warn = 'lean';
     const way = Math.sign(th), max = S.steerMax, ask = st * max, held = A.hold > 0 && A.way === way; if (!th) return th;
     // Stop before ground that would lean it too far. Stay stopped for a moment, or it would creep over.
-    if (this.path(this.steer, way, Math.abs(v)) > 0.28 || held && Math.abs(st) > 0.1 && (A.plan ? Math.abs(this.steer - ask) > 0.25 || this.path(ask, way, 0.8, 5) > 0.22 : this.path(ask, way, 0.8, 3) > 0.28)) { A.hold = 45; A.way = way; } else if (A.hold > 0) A.hold--;
+    const ahead = this.path(this.steer, way, Math.abs(v)); if (ahead > 0.28 || held && Math.abs(st) > 0.1 && (A.plan ? Math.abs(this.steer - ask) > 0.25 || this.path(ask, way, 0.8, 5) > 0.22 : this.path(ask, way, 0.8, 3) > 0.28)) { A.hold = 45; A.way = way; } else if (A.hold > 0) A.hold--;
     if (A.hold > 0 && A.way === way || A.bar === way || A.plan && A.plan[0].d !== way) {
       if (!A.bar) this.warn = 'edge'; if (Math.abs(st) <= 0.1) { A.plan = A.best = null; A.tier = A.wait = A.stall = 0; return 0; }
       if (!A.spot) { A.spot = this.stance; A.stuck = []; } // where it was stopped, so that a way out does not lead back there
@@ -200,6 +219,7 @@ export class Machine {
       A.stall = (A.stall || 0) + 1; A.gone = (A.gone || 0) + v * dt; const at = this.stance;
       const was = A.plan && A.plan[0]; if (was && ((at[0] - was.p[0]) * Math.cos(was.p[2]) + (at[1] - was.p[1]) * Math.sin(was.p[2])) * was.d > -0.03) { A.gone = A.stall = 0; if (A.plan.shift() && !this.holds(A.plan)) A.plan = null; }
       if (was && A.stall > (A.gone * was.d < 0.12 ? 240 : 600)) { A.stuck.push({ ...was, p: at }); A.plan = null; } // half a metre should not take that long: not that way
+      if (A.plan && was && A.bar === was.d && Math.abs(Math.asin(clamp(e[9], -1, 1))) > was.lean + 0.06) { A.stuck.push({ ...was, p: at }); A.plan = null; } // the ground gives more than it looked
       const fresh = !A.plan; if (fresh) { A.gone = A.stall = 0; if (was) A.from = was; A.plan = this.wayOut(way, ask, A.from, A.stuck); if (!A.plan) return 0; }
       // The bend for this stretch, corrected to stay on the route
       const { s: bend, d, lean, p: to } = A.plan[0], off = to[2] - at[2], side = (to[1] - at[1]) * Math.cos(at[2]) - (to[0] - at[0]) * Math.sin(at[2]) - 0.5 * off * d * 0.5;
@@ -209,10 +229,10 @@ export class Machine {
       // Set the wheels for a new direction before moving off; from then on it steers as it rolls, as the route allows for.
       const turn = Math.abs(line - this.steer); if (fresh) A.set = v * d > 0.15 && turn < 0.4 ? d : 0;
       if (A.set !== d) { if (turn > 0.1) return 0; A.set = d; }
-      const wait = turn > 0.15 && this.path(this.steer, d, 0.8, 0.6) > Math.max(0.28, lean + 0.02); return wait || v * d > 0.9 ? 0 : th;
+      const wait = turn > 0.15 && this.path(this.steer, d, 0.8, 0.6) > Math.max(0.28, lean + 0.02); return wait ? 0 : cap(th, 0.9);
     }
     A.plan = A.best = A.from = null; if (A.easy > 0) A.easy--; else A.spot = null; // take it slowly for a moment after leaving an edge
-    const t = Math.abs(Math.tan(this.steer)) / S.wheelbase, top = Math.min(t > 0.01 ? Math.sqrt(A.turn / t) : 99, A.r > 0.25 || A.easy > 0 ? 1.2 : 99); return Math.abs(v) > top && v * th > 0 ? 0 : th;
+    const t = Math.abs(Math.tan(this.steer)) / S.wheelbase, top = Math.min(t > 0.01 ? Math.sqrt(A.turn / t) : 99, A.r > 0.25 || A.easy > 0 ? 1.2 : ahead > 0.15 ? 1.6 : 99); return v * th > 0 || top < 2 ? cap(th, top) : th;
   }
 
   // The ground under the wheels with the hinge at x, z, the rear frame heading a and the hinge bent by s: heights
@@ -286,26 +306,28 @@ export class Machine {
   }
   drive(dt) {
     const S = this.spec, I = this.in; let th = this.on ? clamp(I.drive || 0, -1, 1) : 0; const st = this.on ? clamp(I.steer || 0, -1, 1) : 0, arm = this.by.arm, fast = (I.fast ? 1 : 0.55) * (arm && this.assist && arm.q > 0.1 ? 0.45 : 1); // creep with the load up high
-    const sp = this.speed; let demand = 0; if (S.guard) { this.sense(); th = this.steady(this.heed(th, S.vmax * fast), st, dt); }
+    const sp = this.speed; if (S.guard) { this.sense(); th = this.steady(this.heed(th, S.vmax * fast), st, dt, S.vmax * fast); }
     if (S.tracked) {
-      const vm = S.vmax * fast;
+      const vm = S.vmax * fast, E = this.engine, spare = E.spare(this.pumpW || 0);
       for (let s = 0; s < 2; s++) {            // 0 left, 1 right; hydrostatic, independent
         const k = this.track[s], want = clamp(th + (s ? -1 : 1) * st * (Math.abs(th) > 0.1 ? 0.62 : 0.72) * (th < -0.1 ? -1 : 1), -1, 1) * vm;
-        k.want = want; let F = clamp((want - k.v) * S.trackGain, -S.trackForce, S.trackForce);
+        k.want = want; let F = clamp((want - k.v) * S.trackGain, -S.trackForce, S.trackForce); if (F * k.v > 0 || Math.abs(k.v) < 0.3) { const m = 0.6 * spare / Math.max(0.25, Math.abs(k.v)); F = clamp(F, -m, m); } if (!E.running && Math.abs(want) > 0.01) F = 0;
         if (Math.abs(want) < 0.01 && Math.abs(k.v) < 0.5) F = clamp((k.R || 0) - k.v * S.trackMass / dt * 0.4, -1.7 * S.trackForce, 1.7 * S.trackForce); // parking brake
-        k.F = F; demand += Math.abs(F * k.v) / S.power + Math.abs(F) / S.trackForce * 0.15;
+        k.F = F;
         k.v += (F - (k.R || 0)) / S.trackMass * dt; k.R = 0; k.s += k.v * dt;
       }
     } else {
       let steer = S.steerMax * st * (1 - 0.55 * clamp(Math.abs(sp) / S.vmax)); if (this.aid) { const m = Math.atan(this.aid.turn * S.wheelbase / (sp * sp + 0.01)); steer = clamp(steer, -m, m); if (this.aid.aim !== null) steer = this.aid.aim; }
+      // The driver feeds in throttle until the machine makes the speed asked for, up a slope or through soft sand.
+      const a = Math.abs(th), dir = sgn(th), more = this.feed || (this.feed = { i: 0, dir: 0 }); if (a < 0.05 || dir !== more.dir) { more.i = 0; more.dir = dir; } else { const slow = a * S.vmax * fast < 1.7, e = a - (slow ? sp * dir : Math.max(this.wheelV || 0, sp * dir)) / (S.vmax * fast); if (e < 0 && more.i > 0) more.i *= 0.8; more.i = clamp(more.i + e * (slow ? 5 : 1.6) * dt, 0.06 - a, 1 - a); th += more.i * dir; }
       this.steer += clamp(steer - this.steer, -S.steerRate * dt, S.steerRate * dt);
       if (this.by.artic) { const l = this.by.artic; l.q = -this.steer; }
     }
-    return { th, fast, sp, demand };
+    return { th, fast, sp };
   }
 
   traction(dt, D) {
-    const { soil, water, grains } = this.world, S = this.spec, B = this.body; let demand = D.demand, slipSum = 0;
+    const { soil, water, grains } = this.world, S = this.spec, B = this.body; let slipSum = 0, wantF = 0, wheelV = 0; const share = Math.min(1, this.engine.avail / Math.max(1, this.wantF)), mean = this.units.reduce((q, u) => q + u.w, 0) / this.units.length;
     up.set(0, 1, 0).applyQuaternion(B.quat);
     let pull = 0; const nU = this.units.length, driven = this.units.filter(u => u.drive).length || 1;
     for (const u of this.units) {
@@ -325,15 +347,17 @@ export class Machine {
       u.contact.set(p.x + fwd.x * so, p.y + fwd.y * so - drop + Math.min(pen, 0.3), p.z + fwd.z * so);
       if (!tr) {
         const want = D.th * S.vmax * D.fast / R, brake = Math.abs(D.th) < 0.05 || want * D.sp < -0.5;
-        const lim = brake ? S.brake : Math.min(S.torque, S.power / driven / Math.max(0.4, Math.abs(u.w))) * (u.drive ? 1 : 0);
-        const T = brake && Math.abs(u.w) < 0.8 ? clamp((u.Fx || 0) * R - u.w * u.I / dt * 0.4, -lim, lim) : clamp((want - u.w) * S.wheelGain * (brake ? 4 : 1), -lim, lim); if (!brake) demand += Math.abs(T * u.w) / S.power + Math.abs(T) / S.torque / driven * 0.25;
+        const lim = brake ? S.brake : u.drive ? S.torque : 0;
+        // Every wheel gets the same part of what it asks for, and limited-slip differentials keep one in the air from taking it all.
+        let T = brake && Math.abs(u.w) < 0.8 ? clamp((u.Fx || 0) * R - u.w * u.I / dt * 0.4, -lim, lim) : clamp((want - u.w) * S.wheelGain * (brake ? 4 : 1), -lim, lim); if (!brake && T * want > 0) { wantF += Math.abs(T) / R; T *= share; const o = mean - u.w; T += clamp((o - clamp(o, -0.5, 0.5)) * 8e3, -0.7 * S.torque, 0.7 * S.torque); } wheelV += Math.abs(u.w) * R / nU;
         pull += Math.max(0, T * u.w); u.w += (T - (u.Fx || 0) * R) / u.I * dt; u.rot += u.w * dt; if (!this.on && Math.abs(u.w) < 0.02) u.w = 0;
       } else u.rot = this.track[u.track].s / R;
       u.Fx = 0;
       const i = soil.idx(u.contact.x, u.contact.z);
-      if (pen <= 0 || i < 0) { u.N = 0; u.jx *= 0.9; u.jy *= 0.9; continue; }
+      if (pen <= 0 || i < 0) { u.air = (u.air || 0) + dt; u.N = 0; u.jx *= 0.9; u.jy *= 0.9; continue; }
       soil.normalAt(u.contact.x, u.contact.z, nr, 0.3); if (nr.y < 0.6) nr.set(nr.x, 0.8, nr.z).normalize();
-      B.pointVel(u.contact, a); const vn = a.dot(nr);
+      B.pointVel(u.contact, a); if (u.lk.moving) a.addScaledVector(this.swing(u.lk, u.contact, h1), this.hinge); const vn = a.dot(nr);
+      if (u.air > 0.05 && vn < -0.5) this.world.hit(u.contact, -vn, B.mass / nU, tr ? 'steel' : 'tyre', 'earth', this.body); u.air = 0;
       const m = B.mass / nU, k0 = m * 9.81 / u.sag; // progressive spring so hard landings do not bottom out
       // Ground gives way for good: it soaks up a landing and hardly pushes back when the load comes off.
       let Nf = k0 * pen * (1 + pen * 3) - (vn > 0 ? 2.3 : 1.15) * Math.sqrt(k0 * m) * vn; Nf = clamp(Nf, 0, m * 9.81 * 7); u.N = Nf;
@@ -358,8 +382,9 @@ export class Machine {
       if (mud > 0.4 && Math.abs(sx) > 0.7 && Math.random() < 0.2) { const t = soil.cut(i, 0.004); grains.spawn(1, u.contact.x, u.contact.y + 0.1, u.contact.z, -fwd.x * vd * 0.6, 1.5 + Math.random() * 1.5, -fwd.z * vd * 0.6, t.v, t.e, t.k, t.g, t.m); }
     }
     if (S.tracked) for (const k of this.track) pull += Math.max(0, k.F * k.v); this.pull = pull; this.slip = slipSum / nU;
-    const idle = this.on ? 0.32 : 0, ask = Math.min(1.2, demand + this.hyd * 0.7);
-    this.loadF += (ask - this.loadF) * 0.06; this.rpm += ((this.on ? idle + 0.62 * Math.min(1, ask + (Math.abs(D.th) > 0.05 ? 0.25 : 0)) - 0.12 * Math.max(0, ask - 0.85) : 0) - this.rpm) * 0.035;
+    this.wantF = wantF; this.wheelV = wheelV; const E = this.engine, levers = this.on && this.links.some(l => l.input && l.axis && Math.abs(this.in[l.input] || 0) > 0.05);
+    E.step(dt, { on: this.on, levers: levers || (S.tracked && Math.abs(D.th) + Math.abs(this.in.steer || 0) > 0.05 && this.on), work: S.tracked ? 1900 : 1700, ready: this.on && Math.abs(this.speed) < 1 && Math.abs(this.in.drive || 0) > 0.3 && !S.tracked && Math.abs(D.th) < 1, pump: (this.pumpW || 0) + this.hyd * 0.1 * S.power, v: wheelV, want: wantF, dir: Math.abs(D.th) > 0.05 ? sgn(D.th) : 0, tracks: pull });
+    this.rpm = E.n / 2100; this.loadF = E.load;
   }
   // How far a wheel or track sinks into loose soil L deep before the soil carries it: Bekker's pressure-sinkage law
   // for dry sand, z = (p / 1530 kPa)^0.9, less what it has been pressed down before. So the first wheel does most of
@@ -393,8 +418,6 @@ export class Machine {
     this.dig *= 0.9;
     this.hull(); for (const t of this.tools) t.step(dt);
     for (const k of this.containers) k.step(dt, this.world.grains);
-    // Slewing the upper structure twists the tracks the other way.
-    const s = this.by.slew; if (s) { const al = (s.qd - (s.pq || 0)) / dt; s.pq = s.qd; f.copy(up).multiplyScalar(-al * s.mass * 2.2); B.torque.add(f); }
     if (this.on && this.world.exhaust) this.world.exhaust(this, dt);
     // Wheels and tracks stay on the site even where the gate is open.
     for (const u of this.units) for (const k of ['x', 'z']) { const o = Math.abs(u.pos[k]) - 50.2; if (o > 0) { B.pointVel(u.pos, a); f.set(0, 0, 0); f[k] = -sgn(u.pos[k]) * o * B.mass * 25 - a[k] * B.mass * 1.5; B.applyForce(f, u.pos); } }

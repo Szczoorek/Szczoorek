@@ -40,3 +40,10 @@ test('at the start the excavator can swing and turn without catching the truck',
     assert.equal(hit, 0, `${JSON.stringify(I)} touched the truck`);
   }
 });
+
+test('blows and scrapes report where, how hard and between what, for the sound', () => {
+  const { s, truck, run } = site(); run(300); const X = s.world, rock = s.props.find(b => b.kind === 'rock'), barrel = s.props.find(b => b.kind === 'barrel');
+  const fall = (b, x, z) => { X.hits.length = 0; b.pos.set(x, s.soil.heightAt(x, z) + 6, z); b.vel.set(0, 0, 0); b.sleep = 0; b.update(); run(120); return X.hits.filter(h => h.body === b).sort((p, q) => q.e - p.e)[0]; };
+  const h = fall(rock, -20, 34); assert.ok(h && h.a === 'stone' && /sand|earth/.test(h.b), `rock: ${JSON.stringify(h && [h.a, h.b])}`); assert.ok(h.v > 6 && h.v < 12, `fell at ${h.v.toFixed(1)} m/s`); assert.ok(Math.hypot(h.x + 20, h.z - 34) < 1.5);
+  const p = truck.body.pos, d = fall(barrel, p.x, p.z); assert.ok(d && [d.a, d.b].includes('drum') && [d.a, d.b].includes('steel'), `barrel on truck: ${JSON.stringify(d && [d.a, d.b])}`); assert.ok(X.hits.length <= 24);
+});

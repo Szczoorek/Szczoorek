@@ -45,7 +45,7 @@ const excavator = () => ({
 export const LDR = { arm: 2.75, bucketW: 2.75, prof: [[-0.6, 0], [-0.64, -0.5], [-0.5, -0.9], [-0.12, -1.05], [0.66, -1.05]], at: [0.56, 0.75] };
 const strike = (x, h, l) => lerp(0.02, -h + 0.12, clamp((x + l / 2) / l));
 const loader = () => ({
-  name: 'Wheel loader', id: 'loader', mass: 15200, vmax: 8.5, torque: 2.6e4, wheelGain: 9e3, brake: 2.4e4, power: 145e3, steerMax: 0.66, steerRate: 0.75, wheelbase: 3, guard: 'arm', axles: [[0, 2, 0.1]], // rear axle pivots under the frame
+  name: 'Wheel loader', id: 'loader', mass: 15200, vmax: 8.5, gears: [2.3, 3.9, 6.2, 9.2], torque: 2.6e4, wheelGain: 9e3, brake: 2.4e4, power: 145e3, steerMax: 0.66, steerRate: 0.75, wheelbase: 3, guard: 'arm', axles: [[0, 2, 0.1]], // rear axle pivots under the frame
   links: [
     { id: 'chassis', mass: 9000, com: [-1.55, 0.92, 0], box: [2.9, 1.6, 2.2] },
     { id: 'artic', parent: 'chassis', at: [0, 0.85, 0], axis: 'y', min: -1, max: 1, mass: 3300, com: [1.2, -0.05, 0], box: [1.8, 1, 2.2] },
@@ -71,7 +71,7 @@ const loader = () => ({
 export const ADT = { bedL: 4.4, bedW: 2.4, at: [1.35, 1.32], hinge: [-2.55, 1.35] }, GATE = [-0.99, 1.37]; // tailgate hinge
 const bedFloor = x => x < -1.15 ? lerp(-0.42, -1.12, (x + 2.2) / 1.05) : x > 1.75 ? lerp(-1.12, -0.5, (x - 1.75) / 0.45) : -1.12;
 const truck = () => ({
-  name: 'Dump truck', id: 'truck', mass: 17500, vmax: 11, torque: 2.1e4, wheelGain: 9e3, brake: 2.4e4, power: 210e3, steerMax: 0.72, steerRate: 0.7, wheelbase: 4, axles: [[0, 3, 0.16], [1, 2, 0.17], [4, 5, 0.17]], // front axle pivots, rear pairs ride on walking beams
+  name: 'Dump truck', id: 'truck', mass: 17500, vmax: 11, gears: [2.4, 3.5, 5, 6.9, 9, 11.8], torque: 2.1e4, wheelGain: 9e3, brake: 2.4e4, power: 210e3, steerMax: 0.72, steerRate: 0.7, wheelbase: 4, axles: [[0, 3, 0.16], [1, 2, 0.17], [4, 5, 0.17]], // front axle pivots, rear pairs ride on walking beams
   links: [
     { id: 'chassis', mass: 6400, com: [-1.4, 0.9, 0], box: [4.4, 0.8, 2.2] },
     { id: 'artic', parent: 'chassis', at: [1.3, 0.95, 0], axis: 'y', min: -1, max: 1, mass: 8200, com: [1.75, 0.45, 0], box: [2.8, 1.7, 2.3] },
@@ -121,7 +121,7 @@ const dozer = () => ({
 // ---- Farm tractor with front loader and three-furrow plough, 7.5 t
 export const TRC = { arm: 2.75, bucketW: 2.15, prof: [[-0.42, 0], [-0.45, -0.35], [-0.34, -0.64], [-0.06, -0.74], [0.48, -0.74]], at: [0.42, 0.5] };
 const tractor = () => ({
-  name: 'Tractor', id: 'tractor', mass: 7600, vmax: 9.5, torque: 1.35e4, wheelGain: 5e3, brake: 1.5e4, power: 118e3, steerMax: 0.72, steerRate: 1.1, wheelbase: 2.7, axles: [[1, 3, 0.15]], // front axle pivots
+  name: 'Tractor', id: 'tractor', mass: 7600, vmax: 9.5, gears: [2.1, 3.1, 4.5, 6.6, 10.2], torque: 1.35e4, wheelGain: 5e3, brake: 1.5e4, power: 118e3, steerMax: 0.72, steerRate: 1.1, wheelbase: 2.7, axles: [[1, 3, 0.15]], // front axle pivots
   links: [
     { id: 'chassis', mass: 5600, com: [-0.15, 1.0, 0], box: [3.4, 1.3, 1.6] },
     { id: 'arm', parent: 'chassis', at: [0.2, 1.7, 0], axis: 'z', min: -0.62, max: 0.7, q0: -0.35, rate: 0.5, input: 'lift', tmax: 1.1e5, mass: 420, com: [1.3, 0, 0], box: [2.6, 0.3, 1.2] },

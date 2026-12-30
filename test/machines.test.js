@@ -22,3 +22,15 @@ test('the truck tips its load', () => {
   assert.ok(c.vol < 1, `${c.vol.toFixed(2)} m3 still in the body`); assert.ok(upright(truck) > 0.94);
   const after = s.audit(); assert.ok(Math.abs(after.soil + after.suspended - before.soil - before.suspended) < 0.1, `soil drift ${after.soil - before.soil}`);
 });
+
+test('the engine revs up to work, the gearbox shifts, and tracks turn on the spot', () => {
+  const { ex, truck, loader, run, place } = site({ props: false }); place(loader, -30, -40); loader.on = false; place(ex, -20, 38); place(truck, -40, 34, 0); run(90);
+  const idle = truck.engine.n; assert.ok(idle > 700 && idle < 850, `idles at ${idle.toFixed(0)}`); truck.in = { drive: 1, fast: 1 }; let top = 0, low = 9e3, gear = 0; run(300, () => { top = Math.max(top, truck.engine.n); gear = Math.max(gear, truck.engine.gear); }); run(30, () => { low = Math.min(low, truck.engine.n); });
+  assert.ok(gear >= 3, `reached only gear ${gear}`); assert.ok(top > 1700 && top < 2250, `revved to ${top.toFixed(0)}`); assert.ok(low > 1000); assert.ok(truck.speed > 5, `${truck.speed.toFixed(1)} m/s after five seconds`); truck.in = {};
+  const yaw = () => Math.atan2(-ex.frame.elements[2], ex.frame.elements[0]), y0 = yaw(); ex.in = { steer: 1 }; run(240); assert.ok(Math.abs(Math.sin((yaw() - y0) / 2)) > Math.sin(0.25), `turned ${((yaw() - y0) * 57.3).toFixed(0)} degrees`);
+});
+
+test('a digger rocks when its boom stops', () => {
+  const { ex, truck, loader, run, place } = site({ props: false }); place(loader, -30, -40); place(truck, -30, 30); place(ex, -10, 24, 0); run(120); ex.in = { lift: 1 }; run(80); ex.in = { lift: -1 }; run(60); ex.in = {}; let lo = 9, hi = -9;
+  run(60, () => { const p = Math.asin(ex.frame.elements[1]) * 57.3; lo = Math.min(lo, p); hi = Math.max(hi, p); }); assert.ok(hi - lo > 0.3 && hi - lo < 4, `rocked ${(hi - lo).toFixed(2)} degrees`); run(120); assert.ok(ex.body.vel.length() < 0.03, 'and settles');
+});

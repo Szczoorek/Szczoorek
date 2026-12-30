@@ -46,11 +46,12 @@ async function boot() {
 }
 
 function game({ sim, R, models, props, M }) {
-  const heard = new Vector3(), ear = new Vector3(), sound = new Sound(), jobs = makeJobs(sim), keys = new Set(), touch = {}, cam = { mode: 0, yaw: 0.6, pitch: 0.3, dist: 13, focus: new Vector3(), head: 0, look: 0, tilt: 0 };
-  let cur = 0, playing = false, acc = 0, last = performance.now(), time = 0, timeI = 0, openJob = 1, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][quality]), slow = 0, jobT = 0, hudT = 0, noteT = 0, horn = false, flow = 0;
+  const ear = new Vector3(), sound = new Sound(), jobs = makeJobs(sim), keys = new Set(), touch = {}, cam = { mode: 0, yaw: 0.6, pitch: 0.3, dist: 13, focus: new Vector3(), head: 0, look: 0, tilt: 0 };
+  let cur = 0, playing = false, acc = 0, last = performance.now(), time = 0, timeI = 0, openJob = 1, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][quality]), slow = 0, jobT = 0, hudT = 0, noteT = 0, horn = false; const flow = [0, 0];
   const m = () => sim.machines[cur], v = () => models[cur];
   // Exhaust thickens with engine load.
-  const ep = new Vector3(); sim.world.exhaust = (k, dt) => { const o = models[sim.machines.indexOf(k)].r.exhaust; if (Math.random() > dt * (5 + k.loadF * 34)) return; ep.set(...o.p).applyMatrix4(k.by[o.link].world); const d = 0.42 - 0.34 * Math.min(1, k.loadF); sim.grains.puff(ep.x, ep.y, ep.z, k.body.vel.x * 0.4, 1.4 + k.rpm * 1.6, k.body.vel.z * 0.4, 0.07, 0.55, 0.9 + Math.random() * 0.6, d, d, d * 1.03, 0.06 + 0.3 * Math.min(1, k.loadF) ** 2); };
+  const ep = new Vector3(); sim.world.exhaust = (k, dt) => { const o = models[sim.machines.indexOf(k)].r.exhaust; const E = k.engine, soot = Math.min(1, Math.max(0, E.fuel - E.boost) * 1.3) * Math.min(1, E.n / 700); if (E.n < 200 || Math.random() > dt * (5 + k.loadF * 22 + soot * 26)) return; // black smoke when fuel arrives before the turbo does
+    ep.set(...o.p).applyMatrix4(k.by[o.link].world); const d = 0.44 - 0.12 * Math.min(1, k.loadF) - 0.28 * soot; sim.grains.puff(ep.x, ep.y, ep.z, k.body.vel.x * 0.4, 1.4 + k.rpm * 1.6, k.body.vel.z * 0.4, 0.07, 0.55, 0.9 + Math.random() * 0.6, d, d, d * 1.03, 0.05 + 0.1 * Math.min(1, k.loadF) ** 2 + 0.3 * soot); };
 
   const note = (t, s = 4) => { $('note').textContent = t; $('note').hidden = false; noteT = s; };
   const told = new Set(), tip = () => { const id = m().spec.id; if (told.has(id)) return; told.add(id); note(TIPS[id][document.body.classList.contains('touch') ? 1 : 0], 9); };
@@ -97,14 +98,15 @@ function game({ sim, R, models, props, M }) {
     const T = k.tools[0]; if (T.edgeY) { const y = T.edgeY(); $('gEdge').textContent = (y >= 0 ? '+' : '') + y.toFixed(2) + ' m' + (k.grade !== null ? ', held' : ''); }
     const i = sim.soil.idx(k.body.pos.x, k.body.pos.z); if (i >= 0) { const s = sim.soil, w = sim.water.W[i], q = s.M[i]; $('gSoil').textContent = w > 0.05 ? `Water ${w.toFixed(1)} m` : (q > 0.75 ? 'Wet ' : q > 0.4 ? 'Damp ' : 'Dry ') + (s.zs[i] > 0.5 ? 'sand' : s.zg[i] > 0.5 ? 'gravel' : 'soil') + (s.L[i] > 0.12 ? ', loose' : ''); }
   };
-  const flowNear = () => { const s = sim.water, p = R.camera.position; let f = 0; for (let n = 0; n < 260; n++) { const a = n * 2.4, r = Math.sqrt(n) * 1.35, i = sim.soil.idx(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); if (i >= 0 && s.W[i] > 0.02) f += Math.min(3, Math.hypot(s.tex[i * 4 + 1], s.tex[i * 4 + 2])) ** 1.5 * Math.min(0.5, s.W[i]) / (1 + r * 0.25); } return f * 0.016; };
+  const flowNear = () => { const s = sim.water, p = R.camera.position, f = [0, 0], d = ear.set(1, 0, 0).applyQuaternion(R.camera.quaternion); // rushing water to the left and right
+    for (let n = 0; n < 260; n++) { const a = n * 2.4, r = Math.sqrt(n) * 1.35, i = sim.soil.idx(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); if (i >= 0 && s.W[i] > 0.02) { const q = Math.min(3, Math.hypot(s.tex[i * 4 + 1], s.tex[i * 4 + 2])) ** 1.5 * Math.min(0.5, s.W[i]) / (1 + r * 0.25) * 0.02, w = r < 2 ? 0.5 : 0.5 + 0.45 * (Math.cos(a) * d.x + Math.sin(a) * d.z); f[0] += q * (1 - w); f[1] += q * w; } } return f; };
 
   const frame = now => {
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; time += dt; const paused = $('help').open;
     if (!paused) { acc += dt; input(); let n = 0; const cap = 3; while (acc >= DT && n < cap) { for (const k of models) k.snapshot(); sim.step(); acc -= DT; n++; } if (acc > DT) acc = DT * 0.99; }
     for (const k of models) k.inside = playing && cam.mode === 1 && k === v(); for (const k of models) k.update(clamp(acc / DT), dt, R.dark); props(); if (playing) camera(dt); else { cam.focus.set(13, 1.6, -14.5); const a = time * 0.05 + 2.2; R.camera.up.set(0, 1, 0); R.camera.fov = 44; R.camera.updateProjectionMatrix(); R.camera.position.set(13 + Math.cos(a) * 15, 5.2, -13 + Math.sin(a) * 14); R.camera.lookAt(cam.focus.x, cam.focus.y, cam.focus.z); }
     R.render(cam.focus, time, v());
-    if (playing) { hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); flow += (flowNear() - flow) * 0.4; } if (m().warn && time > warnT) { warnT = time + 6; note(WARN[m().warn], 3); } jobT -= dt; if (jobT <= 0) { jobT = 0.75; checkJobs(); } sound.update(m(), sim, { dist: R.camera.position.distanceTo(m().body.pos), pan: heard.subVectors(m().body.pos, R.camera.position).normalize().dot(ear.set(1, 0, 0).applyQuaternion(R.camera.quaternion)), cab: cam.mode === 1, night: R.dark }, flow, horn, dt); if (noteT > 0 && (noteT -= dt) <= 0) $('note').hidden = true; }
+    if (playing) { hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); const f = flowNear(); flow[0] += (f[0] - flow[0]) * 0.4; flow[1] += (f[1] - flow[1]) * 0.4; } if (m().warn && time > warnT) { warnT = time + 6; note(WARN[m().warn], 3); } jobT -= dt; if (jobT <= 0) { jobT = 0.75; checkJobs(); } sound.update(m(), sim, { ear: R.camera.position, right: ear.set(1, 0, 0).applyQuaternion(R.camera.quaternion), cab: cam.mode === 1, night: R.dark }, flow, horn, dt); if (noteT > 0 && (noteT -= dt) <= 0) $('note').hidden = true; }
     // Trade resolution for frame rate when the GPU cannot keep up.
     slow = slow * 0.96 + raw * 0.04; if (!api.fixed && time > 5 && now - (frame.t || 0) > 1600 && raw < 0.5) { frame.t = now; if (slow > 0.026 && pr > 0.6) { pr *= 0.85; fit(); } }
     if (!api.manual) requestAnimationFrame(frame);
