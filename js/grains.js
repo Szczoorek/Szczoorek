@@ -10,7 +10,7 @@ const SOIL = 1, WATER = 2;
 
 export class Grains {
   constructor(soil, water) {
-    this.soil = soil; this.water = water; this.count = 0; this.containers = []; this.solids = [];
+    this.soil = soil; this.water = water; this.count = 0; this.containers = []; this.solids = []; this.loose = []; this.near = [];
     const f = k => new Float32Array(MAX * k);
     this.kind = new Uint8Array(MAX); this.p = f(3); this.v = f(3); this.vol = f(1); this.mix = f(4); this.age = f(1); this.seed = f(1); this.size = f(1);
     this.puffs = Array.from({ length: PUFFS }, () => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, gs: 0, r: 0, g: 0, b: 0, a: 0 })); this.pn = 0;
@@ -55,28 +55,41 @@ export class Grains {
     const d = 0.8 + Math.random() * 0.2;
     this.puff(x + (Math.random() - 0.5) * s, y + 0.05, z + (Math.random() - 0.5) * s, (Math.random() - 0.3) * 0.6, 0.12 + Math.random() * 0.3, (Math.random() - 0.5) * 0.6, 0.2 * s + 0.1, 0.55, 1.1 + Math.random() * 1.3, (0.62 - 0.26 * e) * d, (0.5 - 0.22 * e - 0.08 * k) * d, (0.34 - 0.16 * e - 0.08 * k) * d, 0.05);
   }
-  // Falling soil and spray slide off cabs, booms and wheel arches.
+  // The solid things that anything in the air could touch in this step
+  reach() {
+    const p = this.p, N = this.near; N.length = 0; if (!this.count) return; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < this.count * 3; i += 3) for (let k = 0; k < 3; k++) { const q = p[i + k]; if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q; }
+    for (const L of [this.solids, this.loose]) for (const b of L) { const r = b.radius + 0.6, q = b.pos; if (q.x > lo[0] - r && q.x < hi[0] + r && q.y > lo[1] - r && q.y < hi[1] + r && q.z > lo[2] - r && q.z < hi[2] + r) N.push(b); }
+  }
+  // Falling soil and spray slide off cabs, booms, wheel arches and loose objects.
   deflect(i, a) {
     const { p, v } = this; _p.set(p[a], p[a + 1], p[a + 2]);
-    for (const b of this.solids) {
+    for (const b of this.near) {
       if (b.pos.distanceToSquared(_p) > b.radius * b.radius) continue;
+      if (!b.shapes.length) { // boulders
+        for (const s of b.spheres) { const d = s.r + 0.02 - s.w.distanceTo(_p); if (d > 0) { _n.subVectors(_p, s.w).normalize(); this.glance(b, a, d); return; } } continue;
+      }
       for (const h of b.shapes) {
         if (h.tool || (h.lk && h.lk.id === 'bed') || h.c.distanceToSquared(_p) > h.R * h.R) continue; const d = h.hit(_p, 0.02, _n); if (d <= 0 || d > 0.35) continue;
-        p[a] += _n.x * d; p[a + 1] += _n.y * d; p[a + 2] += _n.z * d; b.pointVel(_p, _l);
-        const vn = (v[a] - _l.x) * _n.x + (v[a + 1] - _l.y) * _n.y + (v[a + 2] - _l.z) * _n.z; if (vn < 0) { v[a] -= _n.x * vn * 1.15; v[a + 1] -= _n.y * vn * 1.15; v[a + 2] -= _n.z * vn * 1.15; v[a] += (Math.random() - 0.5) * 0.3; v[a + 2] += (Math.random() - 0.5) * 0.3; } return;
+        this.glance(b, a, d); return;
       }
     }
+  }
+  glance(b, a, d) {
+    const { p, v } = this; p[a] += _n.x * d; p[a + 1] += _n.y * d; p[a + 2] += _n.z * d; b.pointVel(_p, _l);
+    const vn = (v[a] - _l.x) * _n.x + (v[a + 1] - _l.y) * _n.y + (v[a + 2] - _l.z) * _n.z; if (vn < 0) { v[a] -= _n.x * vn * 1.15; v[a + 1] -= _n.y * vn * 1.15; v[a + 2] -= _n.z * vn * 1.15; v[a] += (Math.random() - 0.5) * 0.3; v[a + 2] += (Math.random() - 0.5) * 0.3; }
   }
 
   step(dt) {
     const { soil, water, p, v, kind, vol, mix, age } = this; this.landed *= 0.9; this.tray *= 0.9; this.splash *= 0.93;
+    this.reach();
     for (let i = this.count - 1; i >= 0; i--) {
       const a = i * 3, b = i * 4, wet = kind[i] === WATER;
       const sp = Math.hypot(v[a], v[a + 1], v[a + 2]), drag = 1 - Math.min(0.5, dt * sp * (wet ? 0.05 : 0.012));
       const oy = p[a + 1];
       v[a] *= drag; v[a + 1] = v[a + 1] * drag - 9.81 * dt; v[a + 2] *= drag;
       p[a] += v[a] * dt; p[a + 1] += v[a + 1] * dt; p[a + 2] += v[a + 2] * dt; age[i] += dt;
-      if (this.solids.length) this.deflect(i, a);
+      if (this.near.length && age[i] < 6) this.deflect(i, a);
       const x = p[a], y = p[a + 1], z = p[a + 2];
       let gone = false;
       for (const c of this.containers) {

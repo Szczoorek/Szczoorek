@@ -347,7 +347,7 @@ export class Machine {
       const J = Math.max(1e-6, Math.min(j, cap)), g = mu * Nf * (1 - Math.exp(-J / K)), cd = 0.55 * Math.sqrt(mu * Nf / K * m), lk = tr ? 0.6 : 1;
       let Fx = g * u.jx / J + sx * cd, Fy = (g * u.jy / J + sy * cd); const F = Math.hypot(Fx, Fy), mx = mu * Nf; if (F > mx) { Fx *= mx / F; Fy *= mx / F; } Fy *= lk;
       // Motion resistance: rolling, plus bulldozing through soft or flooded ground.
-      const rr = Nf * (0.025 + 0.07 * loose + 0.22 * mud) + W * W * 1800 * Math.abs(vl) * u.width; const Fr = -rr * clamp(vl * 4, -1, 1);
+      const rr = Nf * (0.025 + 0.02 * loose + (tr ? 0.25 : 0.9) * this.sink(u, i, Nf, tr, 0) / R + 0.22 * mud) + W * W * 1800 * Math.abs(vl) * u.width; const Fr = -rr * clamp(vl * 4, -1, 1);
       if (tr) this.track[u.track].R += Fx; else u.Fx = Fx;
       f.copy(fwd).multiplyScalar(Fx + Fr).addScaledVector(lat, Fy).addScaledVector(nr, Nf); B.applyForce(f, u.contact);
       u.slip = Math.abs(sx); slipSum += Math.min(2, Math.abs(sx));
@@ -361,19 +361,23 @@ export class Machine {
     const idle = this.on ? 0.32 : 0, ask = Math.min(1.2, demand + this.hyd * 0.7);
     this.loadF += (ask - this.loadF) * 0.06; this.rpm += ((this.on ? idle + 0.62 * Math.min(1, ask + (Math.abs(D.th) > 0.05 ? 0.25 : 0)) - 0.12 * Math.max(0, ask - 0.85) : 0) - this.rpm) * 0.035;
   }
+  // How far a wheel or track sinks into loose soil L deep before the soil carries it: Bekker's pressure-sinkage law
+  // for dry sand, z = (p / 1530 kPa)^0.9, less what it has been pressed down before. So the first wheel does most of
+  // the work and the next ones roll in its rut. Mud forgets. Thin soil is squeezed by two fifths at most.
+  sink(u, i, Nf, tr, mud) { const S = this.world.soil; return Math.max(0, Math.min(0.4 * S.L[i], Math.pow(Nf / (u.width * (tr ? 0.5 : 0.45)) / 1.53e6, 0.9) - S.T[i] * (1 - mud))); }
   // Wheels squeeze loose soil down and sideways; spinning ones dig themselves in.
   rut(u, i, Nf, travel, slip, mud, tr) {
     const soil = this.world.soil; if (travel < 1e-5 && slip < 1e-5) return;
-    const w = u.width, P = Nf / (w * (tr ? 0.5 : 0.45)), press = clamp(P / 130000), n = Math.max(1, Math.round(w / DX)), len = 0.45;
+    const w = u.width, n = Math.max(1, Math.round(w / DX)), len = 0.45;
     for (let k = 0; k < n; k++) {
       const o = ((k + 0.5) / n - 0.5) * w, x = u.contact.x + lat.x * o, z = u.contact.z + lat.z * o, q = soil.idx(x, z); if (q < 0) continue;
       if (soil.H[q] < u.contact.y - 0.12 || soil.H[q] > u.contact.y + 0.3) continue;
       const L = soil.L[q]; soil.grass[q] = Math.max(0, soil.grass[q] - travel * 0.5 - slip * 2);
       if (L > 0.004) {
-        soil.compact(q, L * 0.35 * press * Math.min(1, travel / len));
-        const s = L * (0.05 * press + 0.28 * mud) * Math.min(1, travel / len) + (0.10 + 0.3 * mud) * L * Math.min(0.5, slip / len);
+        const z = this.sink(u, q, Nf, tr, mud), k = Math.min(1, travel / len), T = soil.T[q] + z * k; soil.compact(q, 2.4 * z * k * (1 - mud));
+        const s = (0.6 * z + 0.28 * mud * L) * Math.min(1, travel / len) + (0.10 + 0.3 * mud) * L * Math.min(0.5, slip / len);
         if (s > 2e-5) { const side = (w / 2 + 0.12) * sgn(o || 1), e = soil.idx(u.contact.x + lat.x * side, u.contact.z + lat.z * side); if (e >= 0 && e !== q && soil.H[e] < u.contact.y + 0.4) { const t = soil.cut(q, Math.min(s, 0.02)); soil.add(e, t.v, t.e, t.k, t.g, t.m); } }
-        soil.touch(q);
+        soil.T[q] = T; soil.touch(q);
       } else if (mud > 0.2 || slip > 0.004) soil.loosen(q, Math.min(0.004, (0.02 * mud + 0.03) * slip + 0.004 * mud * travel));
     }
     u.travel += Math.max(travel, slip);

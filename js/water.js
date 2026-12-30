@@ -1,19 +1,19 @@
 // Shallow water on the soil grid.
 //
-// Local-inertial form of the Saint-Venant equations (Bates et al. 2010, with the
-// de Almeida q-centred stabiliser), the scheme used in real flood models: gravity
-// waves, Manning bed friction and strict volume conservation on wet/dry fronts.
+// The Saint-Venant equations on a staggered grid: gravity waves, Manning bed friction,
+// the water's own momentum (so jets shoot out, surges run ahead and waves run up banks)
+// and strict volume conservation on wet/dry fronts.
 // The flow picks up soil above a critical speed, carries it and drops it again.
 import { N, DX, CELL, TILE, TN } from './soil.js';
 import { HALF, POND, BASIN } from './worldgen.js';
 
-const G = 9.81, EPS = 1e-4;
+const G = 9.81, EPS = 1e-4, TH = 0.97, TC = (1 - TH) / 2;
 
 export class Water {
   constructor(soil) {
     const n = N * N, f = () => new Float32Array(n);
     this.soil = soil;
-    this.W = f(); this.qx = f(); this.qz = f(); this.lim = f();
+    this.W = f(); this.qx = f(); this.qz = f(); this.lim = f(); this.ux = f(); this.uz = f(); this.ox = f(); this.oz = f(); this.hx = f(); this.hz = f();
     this.S = f(); this.cs = f(); this.foam = f(); this.cf = f(); // suspended soil and foam: amount, concentration
     this.D = f(); this.dcells = [];            // depth displaced by bodies
     this.tex = new Float32Array(n * 4);        // depth, vx, vz, foam
@@ -57,20 +57,31 @@ export class Water {
       if (on) { active.push(t); was[t] = 1; }
       else if (was[t]) { was[t] = 0; this.clearTile(t); }
     }
-    const c = G * dt / DX, th = 0.92, tc = (1 - th) / 2, calm = 1 - 0.06 * dt; // small eddies die out in still water
+    const c = G * dt / DX, calm = 1 - 0.06 * dt; // small eddies die out in still water
     const spans = this.spans(active);
-    // 1. Momentum on cell faces.
+    // 1. Momentum on cell faces: pressure, bed friction, and the momentum that the water carries along with it.
+    const ux = this.ux, uz = this.uz, ox = this.ox, oz = this.oz, hx = this.hx, hz = this.hz; // speed on each face, flow and depth of the last step
+    for (let n = 0; n < spans.length; n += 2) for (let i = spans[n], e = spans[n + 1]; i < e; i++) {
+      const a = qx[i], b = qz[i]; ox[i] = a; oz[i] = b; ux[i] = a !== 0 && hx[i] > 0 ? a / hx[i] : 0; uz[i] = b !== 0 && hz[i] > 0 ? b / hz[i] : 0;
+    }
+    const kc = 0.5 * dt / DX;
     for (let a = 0; a < 2; a++) {
-      const o = a ? N : 1, q = a ? qz : qx;
+      const o = a ? N : 1, l = a ? 1 : N, q = a ? qz : qx, u = a ? uz : ux, Q = a ? oz : ox, P = a ? ox : oz, F = a ? hz : hx; // l, P: across the flow
       for (let n = 0; n < spans.length; n += 2) for (let i = spans[n], e = spans[n + 1]; i < e; i++) {
         const j = i + o, wi = W[i], wj = W[j];
-        if (wi < EPS && wj < EPS) { q[i] = 0; continue; }
+        if (wi < EPS && wj < EPS) { q[i] = F[i] = 0; continue; }
         const hi = H[i], hj = H[j], ei = hi + wi + D[i], ej = hj + wj + D[j], h = (ei > ej ? ei : ej) - (hi > hj ? hi : hj);
-        if (h < EPS) { q[i] = 0; continue; }
-        const v = q[i], nm = h < 0.05 ? 0.045 : 0.028;
-        let r = (th * v + tc * (q[i - o] + q[j])) * calm - h * c * (ej - ei);
+        if (h < EPS) { q[i] = F[i] = 0; continue; }
+        F[i] = h > 0.004 ? h : 0.004; const v = Q[i], nm = h < 0.05 ? 0.034 : 0.028, ui = u[i];
+        let r = h * ((ui + TC * ((Q[i - o] !== 0 ? u[i - o] - ui : 0) + (Q[j] !== 0 ? u[j] - ui : 0))) * calm - c * (ej - ei));
+        // Upwind, in the momentum-conserving form of Stelling and Duinmeijer (2003), which gets dam breaks right.
+        let k = 0, g = 0, f = Q[i - o] + v; if (f > 0) { k = f; g = f * u[i - o]; }
+        f = v + Q[j]; if (f < 0) { k -= f; g -= f * u[j]; }
+        f = P[i - l] + P[j - l]; if (f > 0) { k += f; g += f * u[i - l]; }
+        f = P[i] + P[j]; if (f < 0) { k -= f; g -= f * u[i + l]; }
+        if (k > 0) { let m = 2 * kc / (wi + wj); if (m * k > 0.9) m = 0.9 / k; r += h * m * (g - k * ui); }
         if (v !== 0) r /= 1 + G * dt * nm * nm * (v < 0 ? -v : v) / (h * h * (h > 0.4 ? 0.62 + 0.42 * h : 0.19 + 1.5 * h)); // h^(7/3)
-        let m = 1.6 * Math.sqrt(G * h) + 0.1; m = h * (m > 7 ? 7 : m);
+        let m = 3 * Math.sqrt(G * h) + 0.1; m = h * (m > 8 ? 8 : m);
         q[i] = r > m ? m : r < -m ? -m : r;
       }
     }
@@ -126,10 +137,10 @@ export class Water {
         // Bed exchange.
         if (sp > 0.42) {
           const loose = soil.L[i] > 0.002, // The creek and the pond's spillway are armoured with coarse gravel.
-            crit = loose ? 0.42 + 2.4 * soil.G[i] * soil.G[i] + 0.35 * soil.K[i] : 0.85 + 0.5 * soil.grass[i] + 0.4 * (1 - soil.zs[i]) + 3 * soil.zg[i] * soil.zg[i];
-          const cap = Math.max(0, sp - crit) * 0.12 * Math.min(1, w * 5) * w;
+            crit = loose ? 0.42 + 2.4 * soil.G[i] * soil.G[i] + 0.35 * soil.K[i] : 0.7 + 0.5 * soil.grass[i] + 0.4 * (1 - soil.zs[i]) + 3 * soil.zg[i] * soil.zg[i];
+          const cap = Math.max(0, sp - crit) * 0.2 * Math.min(1, w * 5) * w;
           if (sd < cap) {
-            let e = Math.min((sp - crit) * (loose ? 0.022 : 0.012) * dt, 0.004, cap - sd);
+            let e = Math.min((sp - crit) * (loose ? 0.05 : 0.03) * dt, 0.004, cap - sd);
             if (!loose) e = soil.loosen(i, e);
             e = Math.min(e, soil.L[i]);
             if (e > 1e-7) { soil.L[i] -= e; H[i] = soil.C[i] + soil.L[i]; w += e; sd += e; soil.touch(i); }
@@ -167,7 +178,7 @@ export class Water {
   clearTile(t) {
     const q = this.spans([t]);
     for (let n = 0; n < q.length; n += 2) for (let i = q[n]; i < q[n + 1]; i++) {
-      this.qx[i] = this.qz[i] = this.W[i] = this.S[i] = this.foam[i] = 0;
+      this.qx[i] = this.qz[i] = this.ux[i] = this.uz[i] = this.ox[i] = this.oz[i] = this.hx[i] = this.hz[i] = this.W[i] = this.S[i] = this.foam[i] = 0;
       this.tex.fill(0, i * 4, i * 4 + 4);
     }
     this.dirty[t] = 1;

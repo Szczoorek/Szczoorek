@@ -8,6 +8,7 @@
 //    was dug and tamped again never gets back the strength of undisturbed ground.
 //  - Every operation conserves mass.
 import { height, geology, grassiness, HALF } from './worldgen.js';
+export { HALF };
 import { clamp } from './noise.js';
 
 export const N = 512, DX = 0.2, CELL = DX * DX, TILE = 16, TN = N / TILE, BULK = 1.2;
@@ -21,6 +22,7 @@ export class Soil {
     this.E = f(); this.K = f(); this.G = f();  // loose composition: earth, clay, gravel (rest is sand)
     this.M = f();                              // moisture 0..1
     this.F = f();                              // fluidity: recently moving grains
+    this.T = f();                              // tamped: how far wheels have already pressed the loose soil down, m
     this.grass = f();
     this.I = f();                              // top of the undisturbed ground
     this.jit = f(); this.hot = new Uint8Array(TN * TN);
@@ -60,10 +62,11 @@ export class Soil {
     const k = Math.floor((x + HALF) / DX), j = Math.floor((z + HALF) / DX);
     return k < 2 || j < 2 || k > N - 3 || j > N - 3 ? -1 : j * N + k;
   }
-  heightAt(x, z) {
+  firmAt(x, z) { return this.heightAt(x, z, this.C); } // top of the compact soil
+  heightAt(x, z, H = this.H) {
     let u = (x + HALF) / DX - 0.5, v = (z + HALF) / DX - 0.5;
     u = u < 0 ? 0 : u > N - 1.001 ? N - 1.001 : u; v = v < 0 ? 0 : v > N - 1.001 ? N - 1.001 : v;
-    const k = u | 0, j = v | 0, fx = u - k, fz = v - j, i = j * N + k, H = this.H;
+    const k = u | 0, j = v | 0, fx = u - k, fz = v - j, i = j * N + k;
     return (H[i] * (1 - fx) + H[i + 1] * fx) * (1 - fz) + (H[i + N] * (1 - fx) + H[i + N + 1] * fx) * fz;
   }
   normalAt(x, z, out, r = DX) {
@@ -77,7 +80,7 @@ export class Soil {
   }
 
   mix(i, a, e, k, g, m) {                      // blend material of thickness a into the top layer
-    const l = this.L[i], w = a / ((l < 0.18 ? l : 0.18) + a + 1e-6);
+    const l = this.L[i], w = a / ((l < 0.18 ? l : 0.18) + a + 1e-6); this.T[i] *= 1 - w;
     this.E[i] += (e - this.E[i]) * w; this.K[i] += (k - this.K[i]) * w;
     this.G[i] += (g - this.G[i]) * w; this.M[i] += (m - this.M[i]) * w;
   }
@@ -101,7 +104,7 @@ export class Soil {
     if (a < 0) a = 0;
     this.L[i] -= a; this.H[i] = this.C[i] + this.L[i];
     t.e = this.E[i]; t.k = this.K[i]; t.g = this.G[i]; t.m = this.M[i]; t.v = a * CELL;
-    if (a > 1e-4) { this.grass[i] = Math.max(0, this.grass[i] - a * 14); this.touch(i); if (a > 0.004) this.wipe(i); }
+    if (a > 1e-4) { this.T[i] = Math.max(0, this.T[i] - a); this.grass[i] = Math.max(0, this.grass[i] - a * 14); this.touch(i); if (a > 0.004) this.wipe(i); }
     return t;
   }
   add(i, v, e, k, g, m) {
