@@ -189,19 +189,24 @@ export class Machine {
     A.r += (r - A.r) * 0.2; const v = this.speed; A.low = A.r > 0.38;
     if (A.r > 0.5 && !A.bar && A.r > A.last + 1e-4 && Math.abs(v) > 0.05) A.bar = Math.sign(v); if (A.r < 0.42) A.bar = 0; A.last = A.r;
     if (A.r > 0.38) this.warn = 'lean'; if (A.bar && th * A.bar > 0) return 0;
-    if (th && this.edge(Math.sign(th), Math.abs(v))) { this.warn = 'edge'; return 0; }
+    const way = Math.sign(th); if (th && this.edge(way, Math.abs(v))) { A.hold = 45; A.way = way; } else if (A.hold > 0) A.hold--; // stay stopped for a moment, or it would creep over
+    if (th && A.hold > 0 && A.way === way) { this.warn = 'edge'; return 0; }
     const t = Math.abs(Math.tan(this.steer)) / S.wheelbase, top = Math.min(t > 0.01 ? Math.sqrt(A.turn / t) : 99, A.r > 0.25 ? 1.2 : 99); return Math.abs(v) > top && v * th > 0 ? 0 : th;
   }
 
-  // Is one leading wheel about to drop off a bank while the other stays up? Straight down a bank is fine.
+  // Would driving on put wheels on ground that leans the machine too far? The soil just outside each wheel
+  // counts too, since a bank crumbles under the load. Straight down a bank is fine, and so is steering away.
   edge(dir, v) {
-    const soil = this.world.soil; let lo = 9, hi = -9;
-    for (const u of this.units) {
-      if ((u.p[0] > 0 ? 1 : -1) !== dir) continue; const e = u.lk.world.elements, h = soil.heightAt(u.contact.x, u.contact.z); let drop = 0;
-      for (const r of [0.6, 1.2, 1.2 + v * v / 7]) drop = Math.max(drop, h - soil.heightAt(u.contact.x + e[0] * dir * r, u.contact.z + e[2] * dir * r));
-      lo = Math.min(lo, drop); hi = Math.max(hi, drop);
+    const soil = this.world.soil, H = (x, z) => soil.heightAt(x, z), roll = Math.asin(clamp(this.frame.elements[9], -1, 1)), F = this.units.filter(u => u.p[0] > 0), B = this.units.filter(u => u.p[0] < 0);
+    const foot = (u, r) => { const e = u.lk.world.elements, o = Math.sign(u.p[2]) * 0.55, x = u.contact.x + e[0] * dir * r, z = u.contact.z + e[2] * dir * r; return 0.5 * (H(x, z) + H(x + e[8] * o, z + e[10] * o)); };
+    for (const [L, R] of dir > 0 ? [F] : [B, F]) {  // the front pair sets the lean, the rear axle pivots
+      const w = R.p[2] - L.p[2], l0 = foot(L, 0), r0 = foot(R, 0), base = Math.max(l0, r0), now = Math.atan2(r0 - l0, w);
+      for (const r of [0.5, 1, 1.2 + v * v / 7]) {
+        const l = foot(L, r), q = foot(R, r); if (r > 0.6 && Math.min(l, q) > base - 0.3) continue; // rising ground further on is for the bucket to deal with
+        const lean = Math.atan2(q - l, w), A = Math.abs(lean), past = v => lean * v > 0 ? Math.abs(v) : 0; const away = dir > 0 && this.steer * lean > 0.2 * A; if (A > (away ? 0.5 : 0.28) && A > past(roll) + 0.02 && (dir > 0 || A > past(now) - 0.03)) return true; // steeper than we stand; turning uphill is the way out
+      }
     }
-    return hi > 0.6 && hi - lo > 0.45;
+    return false;
   }
   drive(dt) {
     const S = this.spec, I = this.in; let th = this.on ? clamp(I.drive || 0, -1, 1) : 0; const st = this.on ? clamp(I.steer || 0, -1, 1) : 0, arm = this.by.arm, fast = (I.fast ? 1 : 0.55) * (arm && this.assist && arm.q > 0.1 ? 0.45 : 1); // creep with the load up high
@@ -245,7 +250,7 @@ export class Machine {
       if (!tr) {
         const want = D.th * S.vmax * D.fast / R, brake = Math.abs(D.th) < 0.05 || want * D.sp < -0.5;
         const lim = brake ? S.brake : Math.min(S.torque, S.power / driven / Math.max(0.4, Math.abs(u.w))) * (u.drive ? 1 : 0);
-        const T = brake && Math.abs(u.w) < 0.8 ? clamp((u.Fx || 0) * R - u.w * u.I / dt * 0.4, -lim, lim) : clamp((want - u.w) * S.wheelGain, -lim, lim); if (!brake) demand += Math.abs(T * u.w) / S.power + Math.abs(T) / S.torque / driven * 0.25;
+        const T = brake && Math.abs(u.w) < 0.8 ? clamp((u.Fx || 0) * R - u.w * u.I / dt * 0.4, -lim, lim) : clamp((want - u.w) * S.wheelGain * (brake ? 4 : 1), -lim, lim); if (!brake) demand += Math.abs(T * u.w) / S.power + Math.abs(T) / S.torque / driven * 0.25;
         pull += Math.max(0, T * u.w); u.w += (T - (u.Fx || 0) * R) / u.I * dt; u.rot += u.w * dt; if (!this.on && Math.abs(u.w) < 0.02) u.w = 0;
       } else u.rot = this.track[u.track].s / R;
       u.Fx = 0;
@@ -254,7 +259,8 @@ export class Machine {
       soil.normalAt(u.contact.x, u.contact.z, nr, 0.3); if (nr.y < 0.6) nr.set(nr.x, 0.8, nr.z).normalize();
       B.pointVel(u.contact, a); const vn = a.dot(nr);
       const m = B.mass / nU, k0 = m * 9.81 / u.sag; // progressive spring so hard landings do not bottom out
-      let Nf = k0 * pen * (1 + pen * 3) - 0.75 * Math.sqrt(k0 * m) * vn; Nf = clamp(Nf, 0, m * 9.81 * 7); u.N = Nf;
+      // Ground gives way for good: it soaks up a landing and hardly pushes back when the load comes off.
+      let Nf = k0 * pen * (1 + pen * 3) - (vn > 0 ? 2.3 : 1.15) * Math.sqrt(k0 * m) * vn; Nf = clamp(Nf, 0, m * 9.81 * 7); u.N = Nf;
       // Ground state under the contact.
       const M = soil.M[i], loose = clamp(soil.L[i] * 6), mud = clamp((M - 0.6) * 3.2) * (1 - 0.6 * soil.G[i]) * clamp(loose + 0.25), W = water.W[i];
       let mu = (tr ? lerp(0.95, 0.72, loose) : lerp(0.82, 0.56, loose)) * (1 - 0.55 * mud) * (W > 0.05 ? 0.85 : 1);
@@ -269,7 +275,7 @@ export class Machine {
       if (tr) this.track[u.track].R += Fx; else u.Fx = Fx;
       f.copy(fwd).multiplyScalar(Fx + Fr).addScaledVector(lat, Fy).addScaledVector(nr, Nf); B.applyForce(f, u.contact);
       u.slip = Math.abs(sx); slipSum += Math.min(2, Math.abs(sx));
-      this.rut(u, i, Nf, Math.max(Math.abs(vd), Math.abs(vl)) * dt, Math.abs(sx) * dt, mud, tr);
+      this.rut(u, i, Nf, (Math.max(Math.abs(vd), Math.abs(vl)) + Math.max(0, -vn - 0.3) * 3) * dt, Math.abs(sx) * dt, mud, tr);
       const act = Math.max(Math.abs(vd), Math.abs(vl));
       if (act > 0.8 && M < 0.33 && W < 0.01 && soil.grass[i] < 0.4 && Math.random() < act * 0.006) grains.dust(u.contact.x - fwd.x * R * 0.6 * sgn(vl), u.contact.y, u.contact.z - fwd.z * R * 0.6 * sgn(vl), 0.5 + act * 0.07, soil.E[i], soil.K[i]);
       if (W > 0.04 && act > 1 && Math.random() < act * 0.03) grains.burst(i, u.contact.x, u.contact.z, 2, act * 0.45, a.x, a.z);
@@ -354,9 +360,10 @@ export class Scoop {
     // rake: moving mouth first. under: sliding a level shovel into a face. raise: lifting with the mouth up.
     const mouth = M.elements[5], rake = Math.max(0, v.x * M.elements[4] + v.z * M.elements[6]) * 1.5, under = Math.max(0, v.x * t1.x + v.z * t1.z) * clamp(this.shovel ? (t2.y - 0.15) * 3 : (mouth - 0.6) * 4), raise = Math.max(0, v.y) * clamp(this.shovel ? t2.y * 1.5 : (mouth - 0.35) * 2.5);
     const drag = rake > 0.6 * sp && sp > 0.25; if (drag) this.packed = true; // dragged mouth first, the soil ahead keeps the load in
-    const grab = sp > 0.015 ? clamp((rake + under + raise) / sp * 2 - 0.85) : 0, enter = grab > 0.02, full = k.vol > k.capacity * clamp(0.85 + mouth * 1.8, drag ? 0.95 : 0.08, 1); // a mouth facing down holds little
+    const grab = sp > 0.015 ? clamp((rake + under + raise) / sp * 2 - 0.85) : 0, enter = grab > 0.02, full = k.vol > Math.min(k.fits, k.capacity * clamp(0.85 + mouth * 1.8, drag ? 0.95 : 0.08, 1)); // a mouth facing down holds little
     // Is the mouth of the bucket still in the ground?
-    { let q = 0; for (const e of [0.15, 0.5, 0.85]) { p.lerpVectors(this.cur[0], this.cur[n - 1], e); if (soil.heightAt(p.x, p.z) > p.y + 0.06) q++; p.addScaledVector(t2.set(0, 1, 0).transformDirection(M), 0.25); if (soil.heightAt(p.x, p.z) > p.y) q++; } if (q < 3 || (v.x * M.elements[4] + v.z * M.elements[6] < -0.3 * sp && sp > 0.1)) this.packed = false; if (q >= 3 && (this.packed || mouth > 0.35)) k.held = 0.12; t2.set(...this.inn, 0).transformDirection(M); }
+    { let q = 0; for (const e of [0.15, 0.5, 0.85]) { p.lerpVectors(this.cur[0], this.cur[n - 1], e); if (soil.heightAt(p.x, p.z) > p.y + 0.06) q++; p.addScaledVector(t2.set(0, 1, 0).transformDirection(M), 0.25); if (soil.heightAt(p.x, p.z) > p.y) q++; } if (q < 3 || (v.x * M.elements[4] + v.z * M.elements[6] < -0.3 * sp && sp > 0.1)) this.packed = false; if (q >= 3 && (this.packed || mouth > 0.35)) k.held = 0.12;
+      if (k.held <= 0 || !k.held) k.reach = 0; k.reach = mouth > 0.35 ? 9 : k.reach + (rake / 1.5) * dt * 0.6; if (!(k.held > 0)) k.fits = 9; t2.set(...this.inn, 0).transformDirection(M); }
     let area = 0, sig = 0; const w = this.width / n;
     for (let i = 0; i < n; i++) {
       // Resistance comes from the uncut soil just ahead of the edge.

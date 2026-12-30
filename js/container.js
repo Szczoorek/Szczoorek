@@ -24,7 +24,7 @@ export class Container {
     this.vol = 0; this.water = 0; this.waterLevel = -9;
     this.mat = new Matrix4(); this.inv = new Matrix4(); this.vel = new Vector3(); this.last = new Vector3(); this.acc = new Vector3(); this.lv = new Vector3();
     this.radius = Math.hypot(o.nx * o.dx, o.nz * o.dz) / 2 + 1.2;
-    this.center = new Vector3(); this.first = true; this.settle = o.settle ?? 0; this.calm = 0; this.version = 0; this.spill = 0;
+    this.center = new Vector3(); this.first = true; this.settle = o.settle ?? 0; this.reach = this.fits = 9; this.calm = 0; this.version = 0; this.spill = 0;
     this.struck = 0; for (let i = 0; i < n; i++) this.struck += Math.max(0, (o.strike ? o.strike(this.px(i)) : this.top) - this.f[i]) * this.area;
     this.capacity = this.struck * (o.heap ?? 1.22);
   }
@@ -88,6 +88,7 @@ export class Container {
           }
         }
       }
+      if (held) this.pack();
       // Over the rims.
       if (!held) {
       for (let b = 0; b < nz; b++) { this.over(b * nx, 0, gx, gy, gz, tan, grains, dt); this.over(b * nx + nx - 1, 1, gx, gy, gz, tan, grains, dt); }
@@ -101,6 +102,14 @@ export class Container {
       if (this.vol < 2e-4) { this.vol = 0; this.s.fill(0); }
     }
     this.stepWater(dt, grains);
+  }
+  // With the mouth in the ground, new soil shoves the load towards the back instead of piling up at the edge,
+  // but only as far in as the bucket has been dragged (reach, metres from the edge). `fits` is the space there.
+  pack() {
+    const { n, f, s } = this, x1 = -this.x0 - Math.max(0.3, this.reach), lid = i => (this.strike ? this.strike(this.px(i)) : this.top) + 0.28; let extra = 0, room = 0, m = 0, fits = 0;
+    for (let i = 0; i < n; i++) { const o = f[i] + s[i] - lid(i), near = this.px(i) > x1; if (near) { m++; fits += Math.max(0, lid(i) - f[i]); } if (o > 0) { const t = Math.min(o, s[i]); s[i] -= t; extra += t; } else if (near) room -= o; }
+    this.fits = fits * this.area; if (extra <= 0) return;
+    const k = extra / Math.max(room, extra), rest = (extra - k * room) / m; for (let i = 0; i < n; i++) if (this.px(i) > x1) s[i] += k * Math.max(0, lid(i) - f[i] - s[i]) + rest;
   }
   over(i, side, gx, gy, gz, tan, grains, dt) {
     const s = this.s[i]; if (s <= 1e-5) return;

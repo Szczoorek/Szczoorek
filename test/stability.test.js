@@ -23,3 +23,19 @@ test('the loader stays up on a side slope and at the edge of the pit', () => {
     ld.in = { drive: 1 }; run(620, () => { low = Math.min(low, upright(ld)); }); assert.ok(low > 0.7, `leaned ${(Math.acos(low) * 57.3).toFixed(0)} degrees from ${x}, ${z}`);
   }
 });
+
+test('the loader stops beside a crumbling bank, and can back away from it', () => {
+  for (const [x, z, deg] of [[27.7, -22, -168], [22.5, -31.3, -190]]) {
+    const { loader: ld, truck, ex, run, place } = site({ props: false }); place(truck, -30, 30); place(ex, -20, 38); place(ld, x, z, deg); run(40); ld.in = { lift: 1, curl: 1 }; run(110);
+    const roll = () => Math.abs(Math.asin(ld.frame.elements[9])) * 57.3, y0 = ld.origin.y; let max = 0; ld.in = { drive: 1 }; run(540, () => { max = Math.max(max, roll()); }); assert.ok(max < 24, `rolled ${max.toFixed(0)} degrees`); assert.ok(y0 - ld.origin.y < 1.2, 'slid down');
+  }
+});
+
+test('a dropped machine lands with a thud instead of bouncing', () => {
+  const { loader: ld, run, place } = site({ props: false }); place(ld, -2, 24); run(150); ld.body.pos.y += 0.5; ld.wake(); let sign = 0, turns = 0; run(150, () => { const v = ld.body.vel.y; if (Math.abs(v) > 0.04 && Math.sign(v) !== sign) { sign = Math.sign(v); turns++; } }); assert.ok(turns <= 3, `${turns} reversals`);
+});
+
+test('soil packs into the loader bucket instead of standing up at its edge', () => {
+  const { ex, truck, loader: ld, run, place } = site({ props: false }), c = ld.containers[0]; place(ex, -20, 30); place(truck, -30, 30); place(ld, 15, -10, 58); ld.in = { lift: -1, curl: -0.2 }; run(100); ld.in = { drive: 0.8 }; let top = 0;
+  run(300, () => { for (let i = 0; i < c.n; i++) if (c.s[i] > 0.001) top = Math.max(top, c.f[i] + c.s[i]); }); assert.ok(c.vol > 1, `bucket holds ${c.vol.toFixed(2)} m3`); assert.ok(top < 0.7, `sand stands ${top.toFixed(2)} m above the bucket`);
+});

@@ -30,7 +30,7 @@ Drag to look and scroll to zoom. Gamepads and touch screens work too.
 
 ## How the physics works
 
-- **Soil** (`js/soil.js`): a 512 × 512 grid of 0.2 m cells, each with a compact and a loose layer, a mix of sand, clay-earth and gravel, and moisture. Digging swells soil by 20%, wheels and tracks press it back. Loose slopes avalanche at an angle of repose that depends on moisture; compact banks stand until they are undercut.
+- **Soil** (`js/soil.js`): a 512 × 512 grid of 0.2 m cells, each with a compact and a loose layer, a mix of sand, clay-earth and gravel, and moisture. Digging swells soil by 20%, wheels and tracks press it back. Loose slopes avalanche at an angle of repose that depends on moisture; compact banks stand until they are undercut. Loose faces hold a little past that angle and then break away. Turned-over ground is lumpy, and its clods and grain run downhill with a slide.
 - **Water** (`js/water.js`): shallow-water equations (local inertial form) with Manning friction. Fast flow erodes the bed, carries silt and drops it where it slows, so a small notch in the dam becomes a breach.
 - **Falling material** (`js/grains.js`, `js/container.js`): soil and water in the air are parcels with real volume. Loads in buckets and bodies slide as the container tilts or accelerates, and spill over the edges.
 - **Machines** (`js/machine.js`, `js/machines.js`): rigid chassis on wheels or tracks with traction from soil shear strength, jointed arms driven by force-limited hydraulics, and digging resistance from the soil in front of the cutting edge. The weight of a load shifts the balance, so machines can tip. Pivoting axles and walking beams keep wheels on rough ground, and one engine shares its power between driving and hydraulics.
@@ -39,7 +39,7 @@ Drag to look and scroll to zoom. Gamepads and touch screens work too.
 - **Loose objects** (`js/rigid.js`): rocks, logs, barrels, cones and crates collide, ride in buckets, and float or sink by buoyancy.
 - **Sound** (`js/audio.js`): all synthesised, no recordings. Engines are built from single cylinder firings and follow speed and load, and each machine has its own. Pumps, track plates, tyres, digging, falling sand, impacts and water follow what the simulation is doing.
 
-Machines left alone hold their parking brake. The excavator's bucket stops curling when a load is level, and wheeled loaders slow down while their arms are up. With a load or a raised bucket, the wheel loader also stops short of other machines until the bucket is high enough to clear them. It also watches its own lean: it eases off in turns, lowers its arms when it leans too far, won't drive further into the lean, and stops before one wheel drops off a bank. Press B to turn these aids off.
+Machines left alone hold their parking brake. The excavator's bucket stops curling when a load is level, and wheeled loaders slow down while their arms are up. With a load or a raised bucket, the wheel loader also stops short of other machines until the bucket is high enough to clear them. It also watches its own lean: it eases off in turns, lowers its arms when it leans too far, won't drive further into the lean, and stops before its wheels reach ground that would lean it too far, including a bank that runs alongside. Press B to turn these aids off.
 
 The dump truck's tailgate stays shut on the move and swings open as the body rises.
 

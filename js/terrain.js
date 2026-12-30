@@ -40,6 +40,7 @@ export function chunkGeometry(step, skirt = true) {
 
 const FRAG_HEAD = /* glsl */`
 varying vec3 vW; varying vec3 vN2; ${GROUND}
+uniform float uTime;
 vec3 gN; float gR, gWet;`;
 
 // Adds procedural ground shading to a standard material. `get` fills weights, looseness, moisture, grass.
@@ -57,12 +58,14 @@ export function groundMaterial(u, o) {
         float dist = length(vViewPosition), fade = (1.0 - smoothstep(18.0, 60.0, dist)) * smoothstep(-0.05, 0.4, dot(normalize(vN2), normalize(cameraPosition - vW)));
         vec3 aw = abs(n); vec2 sp = aw.x > aw.z ? vec2(vW.z, vW.y) : vec2(vW.x, vW.y); float steep = smoothstep(0.62, 0.45, aw.y);
         vec2 p = mix(vW.xz, sp, step(0.5, steep));
+        // Where soil is on the move its grains run downhill: two copies of the pattern, each fading out before it jumps back.
+        float mv = smoothstep(0.12, 0.6, flow), ph = fract(uTime * 1.5), kf = abs(ph * 2.0 - 1.0); vec2 dn = steep > 0.5 ? vec2(0.0, -1.0) : n.xz / max(length(n.xz), 0.08), p2 = p - dn * (fract(ph + 0.5) - 0.5) * 0.7 * mv; p -= dn * (ph - 0.5) * 0.7 * mv;
         // Hide tiling with a second, rotated, larger sample.
-        Gnd g = ground(p, w, loose, wet), g2 = ground(mat2(0.8, -0.6, 0.6, 0.8) * p * 0.31 + 3.7, w, loose, wet); float bl = smoothstep(0.35, 0.65, texture2D(uNoise, p * 0.037).r);
-        g.col = mix(g.col, g2.col, 0.25 + 0.45 * bl); g.rough = mix(g.rough, g2.rough, 0.4);
+        Gnd g = ground(p, w, loose, wet), g2 = ground(mv > 0.01 ? p2 : mat2(0.8, -0.6, 0.6, 0.8) * p * 0.31 + 3.7, w, loose, wet); float bl = smoothstep(0.35, 0.65, texture2D(uNoise, p * 0.037).r);
+        g.col = mix(g.col, g2.col, mix(0.25 + 0.45 * bl, kf, mv)); g.rough = mix(g.rough, g2.rough, 0.4);
         vec3 bump = vec3(0.0);
         if (fade > 0.01) { float e = 0.012 + dist * 0.0006, h0 = groundHeight(p, w, loose), hx = groundHeight(p + vec2(e, 0.0), w, loose), hy = groundHeight(p + vec2(0.0, e), w, loose);
-          vec2 d = vec2(hx - h0, hy - h0) / e * (1.0 - 0.55 * smoothstep(0.8, 1.0, wet)); bump = step(0.5, steep) > 0.5 ? (aw.x > aw.z ? vec3(0.0, d.y, d.x) : vec3(d.x, d.y, 0.0)) : vec3(d.x, 0.0, d.y); }
+          vec2 d = vec2(hx - h0, hy - h0) / e * (1.0 - 0.7 * kf * mv) * (1.0 - 0.55 * smoothstep(0.8, 1.0, wet)); bump = step(0.5, steep) > 0.5 ? (aw.x > aw.z ? vec3(0.0, d.y, d.x) : vec3(d.x, d.y, 0.0)) : vec3(d.x, 0.0, d.y); }
         ${o.marks || ''}
         // Turf.
         float gn = texture2D(uNoise, vW.xz * 0.9).r, gf = texture2D(uNoise, vW.xz * 5.3).g, big = texture2D(uNoise, vW.xz * 0.023).r;
@@ -89,7 +92,7 @@ export class Terrain {
       key: 'terrain', vHead: HGT, vPos: disp,
       vNormal: /* glsl */`ivec2 gc = cellOf((modelMatrix * vec4(position, 1.0)).xz); vec3 objectNormal = normalize(vec3(hAt(gc - ivec2(1, 0)) - hAt(gc + ivec2(1, 0)), ${(2 * DX).toFixed(2)}, hAt(gc - ivec2(0, 1)) - hAt(gc + ivec2(0, 1))));`,
       fHead: 'uniform sampler2D uA, uB, uMarks;',
-      get: /* glsl */`vec2 uv = (vW.xz + ${HALF.toFixed(1)}) / ${(2 * HALF).toFixed(1)}; vec4 A = texture2D(uA, uv), B = texture2D(uB, uv); w = vec4(A.rgb, max(0.0, 1.0 - A.r - A.g - A.b)); loose = A.a; wet = B.r; grass = B.g; flow = B.b;`,
+      get: /* glsl */`vec2 uv = (vW.xz + ${HALF.toFixed(1)}) / ${(2 * HALF).toFixed(1)}; vec4 A = texture2D(uA, uv), B = texture2D(uB, uv); w = vec4(A.rgb, max(0.0, 1.0 - A.r - A.g - A.b)); loose = A.a; wet = B.r; grass = B.g; flow = B.b; gTurn = B.a;`,
       marks: /* glsl */`{ float mf = 1.0 - smoothstep(14.0, 45.0, dist), px = ${(1 / MR).toFixed(8)}; vec4 mk = texture2D(uMarks, uv);
           if (mf > 0.01) { vec2 d = vec2(texture2D(uMarks, uv + vec2(px, 0.0)).r - texture2D(uMarks, uv - vec2(px, 0.0)).r, texture2D(uMarks, uv + vec2(0.0, px)).r - texture2D(uMarks, uv - vec2(0.0, px)).r); bump.xz += d * 1.35 * mf * (1.0 - steep); }
           g.col *= 1.0 - 0.32 * mk.g * (1.0 - steep) + (mk.r - 0.5) * 0.35 * mf; grass *= 1.0 - 0.75 * mk.g; }`,
@@ -98,7 +101,7 @@ export class Terrain {
     this.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); this.depthMat.onBeforeCompile = s => { s.uniforms.uH = u.uH; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HGT}`).replace('#include <begin_vertex>', disp); };
     this.geos = [1, 2, 4].map(s => chunkGeometry(s)); this.wgeos = [1, 2, 4].map(s => chunkGeometry(s, false)); this.chunks = [];
     for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const c = new THREE.Mesh(this.geos[1], mat); c.customDepthMaterial = this.depthMat; c.position.set(i * CH * DX - HALF + DX / 2, 0, j * CH * DX - HALF + DX / 2); c.updateMatrixWorld(); c.matrixAutoUpdate = false; c.castShadow = c.receiveShadow = true; c.i = i; c.j = j; scene.add(c); this.chunks.push(c); }
-    this.outer(scene, noise); this.grass(scene, noise, quality);
+    this.outer(scene, noise); this.grass(scene, noise, quality); this.clods(scene, quality);
   }
   outer(scene, noise) {                        // static landscape beyond the work area
     const L = [], E = HALF - 0.8; for (let v = E, s = 1.6; v < 760; v += s, s *= 1.105) L.push(v); const xs = [...L.map(v => -v).reverse()]; for (let v = -E + 1.6; v < E - 0.1; v += 1.6) xs.push(v); xs.push(...L);
@@ -140,6 +143,30 @@ export class Terrain {
         float a = off.z * 40.0; vec2 pr = mat2(cos(a), -sin(a), sin(a), cos(a)) * position.xz; vec3 transformed = vec3(q.x, hLin(q), q.y) + vec3(pr.x * (1.0 + sc), position.y * ht, pr.y * (1.0 + sc)); transformed.xz += position.y * position.y * (vec2(0.35, 0.12) * wd + (vec2(fract(a), fract(a * 1.7)) - 0.5) * 1.3) * ht; if (sc < 0.02) transformed.y -= 5.0; vT = position.y; vR = off.z * 0.6 + big * 0.5;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vT; varying float vR;').replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vec3(0.06, 0.09, 0.022), mix(vec3(0.17, 0.245, 0.055), vec3(0.42, 0.37, 0.15), smoothstep(0.55, 0.95, vR)), vT) * 1.15;'); };
     m.customProgramCacheKey = () => 'grass'; const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.receiveShadow = true; scene.add(me);
+  }
+  // Lumps and stones on ground that has been turned over. They ride the surface, roll with a slide,
+  // and disappear where it is tamped down again.
+  clods(scene, quality) {
+    const n = [2500, 6000, 11000][quality], R = [9, 11, 13][quality], ico = new THREE.IcosahedronGeometry(1, 0), g = new THREE.InstancedBufferGeometry(), P = ico.attributes.position.array.slice();
+    for (let i = 0; i < P.length; i += 3) { const k = 0.74 + 0.5 * (Math.abs(Math.sin(P[i] * 12.9 + P[i + 1] * 78.2 + P[i + 2] * 37.7) * 43758.5) % 1); P[i] *= k * 1.15; P[i + 1] *= k * 0.8; P[i + 2] *= k; }
+    ico.setAttribute('position', new THREE.BufferAttribute(P, 3)); ico.computeVertexNormals(); g.setAttribute('position', ico.attributes.position); g.setAttribute('normal', ico.attributes.normal);
+    const off = new Float32Array(n * 4).map(() => Math.random()); for (let i = 0; i < n; i++) { off[i * 4] *= 2 * R; off[i * 4 + 1] *= 2 * R; } g.setAttribute('off', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = n;
+    const u = this.cu = { uH: this.u.uH, uA: this.u.uA, uB: this.u.uB, uMarks: this.u.uMarks, uCam: this.gu.uCam, uTime: this.u.uTime }, head = /* glsl */`attribute vec4 off; uniform vec2 uCam; uniform float uTime; uniform sampler2D uA, uB, uMarks; varying vec3 vC; ${HGT}
+      mat3 spin(vec3 a) { vec3 c = cos(a), s = sin(a); return mat3(c.y * c.z, c.y * s.z, -s.y, s.x * s.y * c.z - c.x * s.z, s.x * s.y * s.z + c.x * c.z, s.x * c.y, c.x * s.y * c.z + s.x * s.z, c.x * s.y * s.z - s.x * c.z, c.x * c.y); }`,
+      place = /* glsl */`vec2 q = uCam + mod(off.xy - uCam, vec2(${(2 * R).toFixed(1)})) - ${R.toFixed(1)}, uv = (q + ${HALF.toFixed(1)}) / ${(2 * HALF).toFixed(1)}; vec4 A = texture2D(uA, uv), B = texture2D(uB, uv);
+        vec2 gr = vec2(hLin(q + vec2(0.15, 0.0)) - hLin(q - vec2(0.15, 0.0)), hLin(q + vec2(0.0, 0.15)) - hLin(q - vec2(0.0, 0.15))) / 0.3; float mv = smoothstep(0.15, 0.6, B.b), ph = fract(uTime * (1.1 + off.w) + off.z * 7.0);
+        q -= gr / max(length(gr), 0.2) * (ph - 0.5) * 0.45 * mv; float sand = max(0.0, 1.0 - A.r - A.g - A.b), kind = fract(off.z * 17.0);
+        float sz = mix(0.014, 0.08, pow(off.w, 4.0)) + 0.012 * off.z, keep = B.a * (1.0 - 0.9 * smoothstep(0.1, 0.6, texture2D(uMarks, uv).g)) * mix(1.0, 0.28 + 0.6 * smoothstep(0.22, 0.5, B.r), sand);
+        sz *= smoothstep(0.0, 0.25, keep - kind * 0.75) * mix(1.0, 0.6, sand) * mix(1.0, sin(3.14159 * ph), mv) * (1.0 - smoothstep(0.8, 1.0, length(q - uCam) / ${R.toFixed(1)})); if (abs(q.x) > 51.0 || abs(q.y) > 51.0) sz = 0.0;
+        mat3 rot = spin(off.zwz * 40.0 + vec3(gr.y, 0.0, -gr.x) * ph * 9.0 * mv);`;
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.97, flatShading: true });
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${head}`).replace('#include <beginnormal_vertex>', `${place}\nvec3 objectNormal = rot * normal;`)
+      .replace('#include <begin_vertex>', /* glsl */`vec3 transformed = vec3(q.x, hLin(q) + sz * 0.12, q.y) + rot * position * sz; float st = step(kind, A.b * 0.9);
+        vC = mix(vec3(0.17, 0.115, 0.07) * A.r + vec3(0.38, 0.22, 0.115) * A.g + vec3(0.17, 0.12, 0.08) * A.b + vec3(0.50, 0.365, 0.205) * sand, vec3(0.33, 0.30, 0.26), st) * (0.72 + 0.5 * fract(off.w * 31.0)) * mix(1.0, 0.46, smoothstep(0.15, 0.7, B.r));`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC;').replace('#include <color_fragment>', 'diffuseColor.rgb = vC;'); };
+    m.customProgramCacheKey = () => 'clods'; const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    dm.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${head}`).replace('#include <begin_vertex>', `${place}\nvec3 transformed = vec3(q.x, hLin(q) + sz * 0.12, q.y) + rot * position * sz; vC = vec3(0.0);`); };
+    const me = new THREE.Mesh(g, m); me.customDepthMaterial = dm; me.frustumCulled = false; me.castShadow = quality > 0; me.receiveShadow = true; scene.add(me);
   }
   update(cam, focus, time) {
     const { soil, water, up } = this, gl = up.gl; this.u.uTime.value = time; this.gu.uCam.value.set(focus.x, focus.z);

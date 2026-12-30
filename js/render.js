@@ -154,7 +154,7 @@ export class Renderer {
   addLoad(c, group) {
     const nx = c.nx * 2 + 1, nz = c.nz * 2 + 1, pos = new Float32Array(nx * nz * 3), idx = []; for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nx * nz * 3), 3)); g.setIndex(idx);
-    const u = { uNoise: { value: this.noise }, uMix: { value: new THREE.Vector4() }, uM: { value: 0 } }, m = groundMaterial(u, { key: 'load', side: THREE.DoubleSide, vWorld: 'position + vec3(3.0)', fHead: 'uniform vec4 uMix; uniform float uM; uniform mat4 modelMatrix;', get: 'w = uMix; loose = 1.0; wet = uM; grass = 0.0; flow = 0.0;', post: 'gN = normalize((modelMatrix * vec4(gN, 0.0)).xyz);' });
+    const u = { uNoise: { value: this.noise }, uMix: { value: new THREE.Vector4() }, uM: { value: 0 } }, m = groundMaterial(u, { key: 'load', side: THREE.DoubleSide, vWorld: 'position + vec3(3.0)', fHead: 'uniform vec4 uMix; uniform float uM; uniform mat4 modelMatrix;', get: 'gTurn = 1.0; w = uMix; loose = 1.0; wet = uM; grass = 0.0; flow = 0.0;', post: 'gN = normalize((modelMatrix * vec4(gN, 0.0)).xyz);' });
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; const hold = new THREE.Group(); hold.applyMatrix4(c.frame); hold.add(mesh); group.add(hold);
     const w = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshPhysicalMaterial({ color: 0x3d4a3c, roughness: 0.05, transparent: true, opacity: 0.86, envMapIntensity: 1.4 })); w.visible = false; this.scene.add(w); this.loads.push({ c, mesh, u, nx, nz, w, v: -1, hold });
   }
@@ -162,8 +162,8 @@ export class Renderer {
     for (const L of this.loads) {
       const { c, mesh, nx, nz } = L; mesh.visible = c.vol > 0.003;
       if (mesh.visible && L.v !== c.version) {
-        L.v = c.version; const P = mesh.geometry.attributes.position.array, s = (a, b) => { const i = clamp(b, 0, c.nz - 1) * c.nx + clamp(a, 0, c.nx - 1); return c.s[i] > 0.002 ? c.f[i] + c.s[i] : c.f[i] - 0.05; };
-        for (let j = 0, o = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const u = i / 2 - 0.5, v = j / 2 - 0.5, a = Math.floor(u), b = Math.floor(v), fx = u - a, fz = v - b; P[o++] = c.x0 + i * c.dx / 2 * 0.996; P[o++] = (s(a, b) * (1 - fx) + s(a + 1, b) * fx) * (1 - fz) + (s(a, b + 1) * (1 - fx) + s(a + 1, b + 1) * fx) * fz; P[o++] = c.z0 + j * c.dz / 2 * 0.996; }
+        L.v = c.version; const bump = (i, j) => ((Math.sin(i * 12.99 + j * 78.23) * 43758.5) % 1) * 0.035, P = mesh.geometry.attributes.position.array, s = (a, b) => { const i = clamp(b, 0, c.nz - 1) * c.nx + clamp(a, 0, c.nx - 1); return c.s[i] > 0.002 ? c.f[i] + c.s[i] : c.f[i] - 0.05; };
+        for (let j = 0, o = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const u = i / 2 - 0.5, v = j / 2 - 0.5, a = Math.floor(u), b = Math.floor(v), fx = u - a, fz = v - b; P[o++] = c.x0 + i * c.dx / 2 * 0.996; P[o++] = (s(a, b) * (1 - fx) + s(a + 1, b) * fx) * (1 - fz) + (s(a, b + 1) * (1 - fx) + s(a + 1, b + 1) * fx) * fz + bump(i, j); P[o++] = c.z0 + j * c.dz / 2 * 0.996; }
         mesh.geometry.attributes.position.needsUpdate = true; mesh.geometry.computeVertexNormals(); L.u.uMix.value.set(c.e, c.k, c.g, Math.max(0, 1 - c.e - c.k - c.g)); L.u.uM.value = c.m;
       }
       L.w.visible = c.water > 0.002; if (L.w.visible) { const up = new Vector3(0, 1, 0).transformDirection(c.inv), p = new Vector3(0, 0, 0); let y = c.waterLevel / Math.max(0.3, up.y); p.set(0, y, 0).applyMatrix4(c.mat); L.w.position.copy(p); L.w.rotation.set(-Math.PI / 2, 0, 0); const r = Math.min(-c.x0, -c.z0) * 0.8; L.w.scale.set(r, r, 1); }

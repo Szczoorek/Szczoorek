@@ -37,7 +37,7 @@ export class Soil {
       this.zs[i] = g.sand; this.zg[i] = g.gravel; this.H0[i] = y; this.H[i] = y;
       this.R[i] = Math.min(y - 1.2, -4.2 + 0.03 * Math.abs(x));
       const loose = 0.03 + 0.5 * g.sand * clamp((y > 0.02 ? 0.35 : 0.2)) + 0.04 * g.gravel;
-      this.L[i] = loose; this.C[i] = this.I[i] = y - loose; this.jit[i] = 0.94 + 0.12 * ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+      this.L[i] = loose; this.C[i] = this.I[i] = y - loose; this.jit[i] = 0.87 + 0.26 * ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
       this.M[i] = 0.18 + 0.1 * (1 - g.sand);
       this.grass[i] = grassiness(x, z, g.sand, g.gravel);
       this.strata(i, 0); this.E[i] = this.tmp.e; this.K[i] = this.tmp.k; this.G[i] = this.tmp.g;
@@ -148,7 +148,7 @@ export class Soil {
     if (d < 0.3 * dist) return;
     if (this.L[s] > 1e-4) {
       const F = this.F, stop = this.repose(s) * dist;
-      const thr = stop * (1.16 - 0.16 * (F[s] > F[t] ? F[s] : F[t]));
+      const thr = stop * (1.28 - 0.28 * (F[s] > F[t] ? F[s] : F[t]));
       if (d > thr) {
         let q = (d - stop) * 0.21; if (q > this.L[s]) q = this.L[s];
         if (q > 1e-5) {
@@ -220,7 +220,7 @@ export class Soil {
       let e = this.E[i], c = this.K[i], g = this.G[i];
       if (l < 1) { const s = this.strata(i, Math.max(0, this.H0[i] - this.C[i])); e = s.e + (e - s.e) * l; c = s.k + (c - s.k) * l; g = s.g + (g - s.g) * l; }
       A[p] = e * 255; A[p + 1] = c * 255; A[p + 2] = g * 255; A[p + 3] = clamp(this.L[i] * 8) * 255;
-      B[p] = this.M[i] * 255; B[p + 1] = this.grass[i] * 255; B[p + 2] = this.F[i] * 255; B[p + 3] = 0;
+      B[p] = this.M[i] * 255; B[p + 1] = this.grass[i] * 255; B[p + 2] = this.F[i] * 255; B[p + 3] = clamp(Math.abs(this.H[i] - this.H0[i]) * 6) * l * 255; // turned over
     }
   }
   volume() { let v = 0; for (let i = 0; i < N * N; i++) v += this.L[i] + this.C[i] * BULK; return v * CELL; } // loose-equivalent m3
