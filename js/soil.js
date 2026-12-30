@@ -4,6 +4,8 @@
 //  - Loose soil avalanches. It starts to slide at a steeper angle than the one it stops at
 //    (static/dynamic friction hysteresis), and both angles depend on grain type and moisture:
 //    damp sand stands up, dry sand runs, saturated sand slumps.
+//  - A big slide has momentum. The loose layer then flows like a shallow, frictional fluid (Savage and
+//    Hutter, 1989): it takes time to get going, runs out over flat ground and piles up against things.
 //  - Compact walls stand steeply but fail once they pass their cohesion limit. Ground that
 //    was dug and tamped again never gets back the strength of undisturbed ground.
 //  - Every operation conserves mass.
@@ -13,7 +15,9 @@ import { clamp } from './noise.js';
 
 export const N = 512, DX = 0.2, CELL = DX * DX, TILE = 16, TN = N / TILE, BULK = 1.2;
 export const RHO = 1650;                       // loose soil density, kg/m3
-const DIAG = Math.SQRT2 * DX;
+const DIAG = Math.SQRT2 * DX, G = 9.81, DT = 1 / 60, FILM = 0.03; // thinner layers trickle rather than slide
+
+const rowsOf = (t, f) => { const x = (t % TN) * TILE, z = (t / TN | 0) * TILE; for (let j = z; j < z + TILE; j++) f(j * N + x, j * N + x + TILE); };
 
 export class Soil {
   constructor() {
@@ -25,7 +29,8 @@ export class Soil {
     this.T = f();                              // tamped: how far wheels have already pressed the loose soil down, m
     this.grass = f();
     this.I = f();                              // top of the undisturbed ground
-    this.jit = f(); this.hot = new Uint8Array(TN * TN);
+    this.jit = f(); this.hot = new Uint8Array(TN * TN); this.run = new Uint8Array(TN * TN); this.flows = []; // tiles with a slide in them, and for how many more steps
+    this.ux = f(); this.uz = f(); this.ax = f(); this.az = f(); this.lm = f(); // speed of the sliding layer across each cell's far faces
     this.H0 = f(); this.zs = f(); this.zg = f();
     this.act = new Uint8Array(TN * TN);
     this.dirtyH = new Uint8Array(TN * TN).fill(1);
@@ -135,6 +140,7 @@ export class Soil {
   // Tangent of the angle at which loose soil in this cell comes to rest.
   repose(i) {
     const m = this.M[i], base = (0.6 + 0.12 * this.E[i] + 0.2 * this.K[i] + 0.14 * this.G[i]) * this.jit[i];
+    if (this.W && this.W[i] > 0.12) return base * 0.95; // under water grains weigh less but rest at the same angle; it is when the water drains away that wet banks slump
     // Capillary bridges peak in damp soil and vanish when it is dry or saturated.
     const c = m < 0.45 ? 1 + 2.2 * m * m : m < 0.8 ? 1.445 - (m - 0.45) * 1.55 : 0.9 - (m - 0.8) * 1.9;
     return base * (this.G[i] > 0.6 ? 1 : c);
@@ -149,7 +155,7 @@ export class Soil {
     const H = this.H; let d = H[a] - H[b], s = a, t = b;
     if (d < 0) { d = -d; s = b; t = a; }
     if (d < 0.3 * dist) return;
-    if (this.L[s] > 1e-4) {
+    if (this.L[s] > 1e-4 && !(this.fluid && this.L[s] > FILM)) {
       const F = this.F, stop = this.repose(s) * dist;
       const thr = stop * (1.28 - 0.28 * (F[s] > F[t] ? F[s] : F[t]));
       if (d > thr) {
@@ -172,15 +178,44 @@ export class Soil {
   }
 
   relax() {
-    this.slide = 0; this.sweep(false);
-    for (let n = 0; n < 5 && this.hot.includes(1); n++) this.sweep(true); // fast slides get more passes per frame
+    this.slide = 0; this.sweep(false); this.flow();
   }
-  sweep(only) {
-    const act = this.act, F = this.F, hot = this.hot, flip = this.frame++ & 1;
+  // Speed of the sliding surface in cell i, taken off the velocity v of whatever touches it. Slides carry things along.
+  drift(i, v, k = -1) { if (!this.run[((i / N | 0) >> 4) * TN + ((i % N) >> 4)]) return v; v.x += k * 0.5 * (this.ux[i] + this.ux[i - 1]); v.z += k * 0.5 * (this.uz[i] + this.uz[i - N]); return v; }
+  // Slides with momentum, in the tiles where the slow creep above cannot keep up.
+  flow() {
+    const { run, flows, hot, L, H, F, ux, uz, ax, az, lm } = this; flows.length = 0;
+    for (let t = 0; t < TN * TN; t++) if (hot[t]) { hot[t] = 0; const x = t % TN, z = t / TN | 0; for (let b = Math.max(0, z - 1); b <= Math.min(TN - 1, z + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(TN - 1, x + 1); a++) run[b * TN + a] = Math.max(run[b * TN + a], b === z && a === x ? 12 : 3); }
+    for (let t = 0; t < TN * TN; t++) if (run[t]) flows.push(t); if (!flows.length) return;
+    const each = f => { for (const t of flows) { const tz = t / TN | 0, tx = t % TN, x1 = Math.min(N - 4, tx * TILE + TILE), z1 = Math.min(N - 4, tz * TILE + TILE); for (let j = Math.max(3, tz * TILE); j < z1; j++) f(j * N + Math.max(3, tx * TILE), j * N + x1, t); } };
+    const c = G * DT / DX, k = DT / DX;
+    // Pressure and carried momentum. Slopes steeper than 1:1 push no harder than free fall allows.
+    each((a, b) => { for (let i = a; i < b; i++) for (let d = 0; d < 2; d++) {
+      const o = d ? N : 1, l = d ? 1 : N, u = d ? uz : ux, v = d ? ux : uz, out = d ? az : ax, j = i + o, dh = H[i] - H[j], s = dh > 0 ? i : j; if (L[s] < FILM) { out[i] = 0; continue; }
+      const ui = u[i]; let w = ui + c * dh;
+      if (ui !== 0) { const q = 0.25 * (v[i] + v[j] + v[i - l] + v[j - l]); w -= k * (ui > 0 ? ui * (ui - u[i - o]) : ui * (u[j] - ui)) + k * (q > 0 ? q * (ui - u[i - l]) : q * (u[i + l] - ui)); }
+      out[i] = w;
+    } });
+    // Friction, against the direction of motion. Ground at rest has to be steeper to let go than to keep sliding.
+    each((a, b) => { for (let i = a; i < b; i++) for (let d = 0; d < 2; d++) {
+      const o = d ? N : 1, l = d ? 1 : N, u = d ? uz : ux; let w = (d ? az : ax)[i]; const p = d ? ax : az; if (w === 0) { u[i] = 0; continue; }
+      const j = i + o, q = 0.25 * (p[i] + p[j] + p[i - l] + p[j - l]), V = Math.sqrt(w * w + q * q), s = w > 0 ? i : j, still = u[i] === 0;
+      if (this.W && this.W[s] > 0.1) w *= 0.94; // water holds a slide back
+      const m = this.repose(s) * (still ? 1.28 - 0.28 * F[s] : 1) * G * DT; let r = V > m ? w * (1 - m / V) : 0; if (r < 0.006 && r > -0.006) r = 0; const cap = 1.6 * Math.sqrt(G * L[s]) + 0.2; u[i] = r > cap ? cap : r < -cap ? -cap : r;
+    } });
+    each((a, b) => { for (let i = a; i < b; i++) { let o = 0; if (ux[i] > 0) o += ux[i]; if (ux[i - 1] < 0) o -= ux[i - 1]; if (uz[i] > 0) o += uz[i]; if (uz[i - N] < 0) o -= uz[i - N]; o *= k; lm[i] = o > 0.9 ? 0.9 / o : 1; } });
+    each((a, b, t) => { let fast = 0; for (let i = a; i < b; i++) for (let d = 0; d < 2; d++) {
+      const u = (d ? uz : ux)[i]; if (u === 0) continue; const j = i + (d ? N : 1), s = u > 0 ? i : j, r = u > 0 ? j : i, v = u > 0 ? u : -u, q = v * k * L[s] * lm[s]; if (q < 1e-7) continue;
+      this.mix(r, q, this.E[s], this.K[s], this.G[s], this.M[s]); L[s] -= q; H[s] -= q; L[r] += q; H[r] += q; this.slide += q; F[s] = F[r] = 1; if (v > fast) fast = v;
+      if (q > 1e-4) this.grass[r] = Math.max(0, this.grass[r] - q * 5); this.touch(s); this.touch(r);
+    } if (fast > 0.12) run[t] = Math.max(run[t], 10); });
+    for (const t of flows) if (!--run[t]) rowsOf(t, (a, b) => { ux.fill(0, a, b); uz.fill(0, a, b); });
+  }
+  sweep() {
+    const act = this.act, F = this.F, run = this.run, flip = this.frame++ & 1;
     for (let q = 0; q < TN * TN; q++) {
       const t = flip ? TN * TN - 1 - q : q;
-      if (only) { if (!hot[t]) continue; } else { if (!act[t]) continue; act[t]--; }
-      hot[t] = 0;
+      if (!act[t]) continue; act[t]--; this.fluid = run[t] > 0;
       const tz = t / TN | 0, tx = t % TN;
       const x0 = Math.max(2, tx * TILE), x1 = Math.min(N - 3, tx * TILE + TILE), z0 = Math.max(2, tz * TILE), z1 = Math.min(N - 3, tz * TILE + TILE);
       for (let b = z0; b < z1; b++) {
@@ -189,7 +224,7 @@ export class Soil {
           const i = j * N + (flip ? x1 - 1 - (a - x0) : a);
           this.slip(i, i + 1, DX); this.slip(i, i + N, DX);
           this.slip(i, i + N + 1, DIAG); this.slip(i + 1, i + N, DIAG);
-          if (!only) F[i] *= 0.9;
+          F[i] *= 0.9;
         }
       }
       this.dirtyM[t] = 1;
@@ -198,7 +233,7 @@ export class Soil {
 
   // Wetting by water, capillary spread and slow drying; a band of rows per call.
   moisture(W, rain, dt) {
-    const M = this.M, H = this.H, rows = 16;
+    const M = this.M, H = this.H, rows = 16, table = this.table;
     for (let n = 0; n < rows; n++) {
       const j = this.moistRow = this.moistRow >= N - 3 ? 2 : this.moistRow + 1;
       for (let k = 2; k < N - 2; k++) {
@@ -208,6 +243,7 @@ export class Soil {
           let s = 0;                           // capillary rise from wetter neighbours
           for (const q of [i - 1, i + 1, i - N, i + N]) { const y = H[q] + W[q] + 0.5 - H[i]; if (M[q] > m && y > 0) s += (M[q] * 0.86 - m) * (y > 0.5 ? 1 : y * 2); }
           if (s > 0) m += s * 0.05;
+          if (table) { const y = H[i] - table.at(i); if (y < 0.55) { const d = y < 0.02 ? 1 : 0.78 - Math.max(0, y - 0.1) * 1.1; if (d > m) m += (d - m) * 0.15; } }
           m += rain * 0.02 * (1 - m);
           m -= (m - 0.16) * 0.0012;
         }

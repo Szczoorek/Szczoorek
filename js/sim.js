@@ -2,6 +2,7 @@
 import { Vector3, Quaternion, Matrix4 } from '../vendor/three.module.min.js';
 import { Soil, CELL, DX, N } from './soil.js';
 import { Water } from './water.js';
+import { Seep } from './seep.js';
 import { Grains, SOIL, WATER } from './grains.js';
 import { World, Body } from './rigid.js';
 import { Machine } from './machine.js';
@@ -15,8 +16,8 @@ export const DT = 1 / 60, SUB = 2;
 export class Sim {
   constructor({ machines = true, props = true } = {}) {
     this.soil = new Soil();
-    this.soil.act.fill(3); for (let i = 0; i < 25; i++) this.soil.relax();   // let steep spots settle first
-    this.water = new Water(this.soil); this.grains = new Grains(this.soil, this.water);
+    this.soil.act.fill(3); for (let i = 0; i < 90; i++) this.soil.relax();   // let steep spots settle first
+    this.water = new Water(this.soil); this.seep = new Seep(this.soil, this.water); this.soil.table = this.seep; this.grains = new Grains(this.soil, this.water);
     this.world = new World(this.soil, this.water, this.grains); this.time = 0; this.props = [];
     const T = Math.PI / 180;
     this.machines = machines ? [
@@ -52,11 +53,11 @@ export class Sim {
   step() {
     const { soil, water, grains, world } = this; this.time += DT;
     for (let s = 0; s < SUB; s++) { for (const m of this.machines) m.step(DT / SUB); world.step(DT / SUB); }
-    grains.step(DT); soil.relax(); water.step(DT); soil.moisture(water.W, water.rain, DT);
+    grains.step(DT); soil.relax(); water.step(DT); this.seep.step(DT); soil.moisture(water.W, water.rain, DT);
   }
   // Total soil and water everywhere, for the conservation checks.
   audit() {
-    let s = this.soil.volume() + this.grains.volume(SOIL), w = this.water.volume() + this.grains.volume(WATER) + this.water.outflow;
+    let s = this.soil.volume() + this.grains.volume(SOIL), w = this.water.volume() + this.grains.volume(WATER) + this.water.outflow + this.seep.volume();
     for (const m of this.machines) for (const k of m.containers) { s += k.vol; w += k.water; } let sus = 0; for (let i = 0; i < N * N; i++) sus += this.water.S[i]; sus *= CELL;
     return { soil: s, water: w - sus, suspended: sus };         // silt in suspension takes up part of the water depth
   }

@@ -10,7 +10,7 @@ import { Vector3 } from '../vendor/three.module.min.js';
 const cells = (h, f) => { for (let i = 0; i < N * N; i++) { const x = (i % N + 0.5) * DX - 51.2, z = ((i / N | 0) + 0.5) * DX - 51.2; if (Math.abs(x) < h && Math.abs(z) < h) f(i, x, z); } };
 // An empty site with a level pad of dry sand: top at 1 m, `loose` metres of it loose
 function pad(loose, opts = { machines: false, props: false }) {
-  const k = site(opts), S = k.s.soil; k.s.water.inflow = 0; k.s.water.W.fill(0);
+  const k = site(opts), S = k.s.soil; k.s.water.inflow = 0; k.s.water.W.fill(0); k.s.seep.h.fill(-5); k.s.seep.h0.fill(-5);
   cells(24, i => { S.H[i] = 1; S.L[i] = loose; S.C[i] = S.I[i] = 1 - loose; S.R[i] = -3; S.E[i] = S.K[i] = S.G[i] = S.grass[i] = S.zg[i] = 0; S.zs[i] = 1; S.M[i] = 0.18; }); return k;
 }
 function boulder(s, y, r) { const m = 2600 * 4.19 * r ** 3, I = 0.4 * m * r * r, b = s.world.add(new Body({ pos: new Vector3(0, y, 0), mass: m, spheres: [{ p: new Vector3(), r }], inertia: { x: I, y: I, z: I }, mu: 0.75 })); s.props.push(b); return b; }
@@ -20,7 +20,7 @@ test('a boulder dropped in loose sand digs a crater as deep as measured ones, an
     const { s, run } = pad(0.6), r = 0.4, b = boulder(s, 1 + r + drop, r), v0 = s.audit().soil; run(240);
     const deep = 1 + r - b.pos.y, law = 0.14 / 0.65 * Math.sqrt(2600 / 1650) * (2 * r) ** (2 / 3) * (drop + deep) ** (1 / 3); // Uehara et al., PRL 90, 194301 (2003)
     assert.ok(Math.abs(deep / law - 1) < 0.25, `from ${drop} m it went ${deep.toFixed(2)} m deep, the law says ${law.toFixed(2)}`);
-    let rim = 0; cells(1.5, i => { rim = Math.max(rim, s.soil.H[i] - 1); }); assert.ok(rim > 0.02, `rim ${rim.toFixed(3)}`); assert.ok(Math.abs(s.audit().soil - v0) < 0.01, 'no sand lost');
+    let rim = 0; cells(1.5, i => { rim = Math.max(rim, s.soil.H[i] - 1); }); assert.ok(rim > 0.02, `rim ${rim.toFixed(3)}`); assert.ok(Math.abs(s.audit().soil - v0) < 0.01, `sand changed by ${(s.audit().soil - v0).toFixed(4)} m3`);
   }
 });
 

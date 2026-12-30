@@ -19,6 +19,7 @@ export class Water {
     this.tex = new Float32Array(n * 4);        // depth, vx, vz, foam
     this.sed = new Uint8Array(n);
     this.wet = new Uint8Array(TN * TN); this.active = []; this.was = new Uint8Array(TN * TN); this.dirty = new Uint8Array(TN * TN).fill(1);
+    soil.W = this.W;
     this.springs = []; this.inflow = 0.16; this.rain = 0; this.outflow = 0; this.falls = [];
     for (let i = 0; i < n; i++) {
       const x = (i % N + 0.5) * DX - HALF, z = ((i / N | 0) + 0.5) * DX - HALF;

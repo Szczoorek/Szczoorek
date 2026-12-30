@@ -105,7 +105,7 @@ export class Machine {
   // Steelwork against soil: a bearing force with a limit, and loose soil is shoved aside.
   press(link, q, vel, ar, wall) {
     const { soil } = this.world, i = soil.idx(q.x, q.z); if (i < 0) return; const pen = soil.heightAt(q.x, q.z) - q.y; if (pen <= 0.01) return;
-    const cf = clamp(1 - soil.L[i] / pen), cap = lerp(45e3, 380e3, cf) * ar * (1 + pen * 2), vh = Math.hypot(vel.x, vel.z);
+    soil.drift(i, vel); const cf = clamp(1 - soil.L[i] / pen), cap = lerp(45e3, 380e3, cf) * ar * (1 + pen * 2), vh = Math.hypot(vel.x, vel.z);
     if (wall) soil.normalAt(q.x, q.z, nr); else nr.set(0, 1, 0);
     const vn = vel.dot(nr); if (vn < -0.35 && pen < 0.08) this.world.hit(q, -vn, 900, 'steel', soil.L[i] > 0.05 ? 'sand' : 'earth', this.body);
     const Fn = clamp(pen * nr.y * 9e5 * ar - vn * 2.2e5 * ar, 0, cap); f.copy(nr).multiplyScalar(Fn); f.x -= vel.x / (vh + 0.1) * Fn * 0.45; f.z -= vel.z / (vh + 0.1) * Fn * 0.45; this.react(link, q, f);
@@ -356,7 +356,7 @@ export class Machine {
       const i = soil.idx(u.contact.x, u.contact.z);
       if (pen <= 0 || i < 0) { u.air = (u.air || 0) + dt; u.N = 0; u.jx *= 0.9; u.jy *= 0.9; continue; }
       soil.normalAt(u.contact.x, u.contact.z, nr, 0.3); if (nr.y < 0.6) nr.set(nr.x, 0.8, nr.z).normalize();
-      B.pointVel(u.contact, a); if (u.lk.moving) a.addScaledVector(this.swing(u.lk, u.contact, h1), this.hinge); const vn = a.dot(nr);
+      B.pointVel(u.contact, a); if (u.lk.moving) a.addScaledVector(this.swing(u.lk, u.contact, h1), this.hinge); soil.drift(i, a); const vn = a.dot(nr);
       if (u.air > 0.05 && vn < -0.5) this.world.hit(u.contact, -vn, B.mass / nU, tr ? 'steel' : 'tyre', 'earth', this.body); u.air = 0;
       const m = B.mass / nU, k0 = m * 9.81 / u.sag; // progressive spring so hard landings do not bottom out
       // Ground gives way for good: it soaks up a landing and hardly pushes back when the load comes off.
@@ -463,7 +463,8 @@ export class Scoop {
     // rake: moving mouth first. under: sliding a level shovel into a face. raise: lifting with the mouth up.
     const mouth = M.elements[5], rake = Math.max(0, v.x * M.elements[4] + v.z * M.elements[6]) * 1.5, under = Math.max(0, v.x * t1.x + v.z * t1.z) * clamp(this.shovel ? (t2.y - 0.15) * 3 : (mouth - 0.6) * 4), raise = Math.max(0, v.y) * clamp(this.shovel ? t2.y * 1.5 : (mouth - 0.35) * 2.5);
     const drag = rake > 0.6 * sp && sp > 0.25; if (drag) this.packed = true; // dragged mouth first, the soil ahead keeps the load in
-    const grab = sp > 0.015 ? clamp((rake + under + raise) / sp * 2 - 0.85) : 0, enter = grab > 0.02, full = k.vol > Math.min(k.fits, k.capacity * clamp(0.85 + mouth * 1.8, drag ? 0.95 : 0.08, 1)); // a mouth facing down holds little
+    // A digger bucket has to move mostly mouth first, and not just creep while the arm is leaning on it.
+    const drawn = this.shovel ? rake : 0.92 * sp * clamp((rake / 1.5 / (sp + 1e-6) - 0.55) * 4) * clamp((sp - 0.12) * 8), grab = sp > 0.015 ? clamp((drawn + under + raise) / sp * 2 - 0.85) : 0, enter = grab > 0.02, full = k.vol > Math.min(k.fits, k.capacity * clamp(0.85 + mouth * 1.8, drag ? 0.95 : 0.08, 1)); // a mouth facing down holds little
     // Is the mouth of the bucket still in the ground?
     { let q = 0; for (const e of [0.15, 0.5, 0.85]) { p.lerpVectors(this.cur[0], this.cur[n - 1], e); if (soil.heightAt(p.x, p.z) > p.y + 0.06) q++; p.addScaledVector(t2.set(0, 1, 0).transformDirection(M), 0.25); if (soil.heightAt(p.x, p.z) > p.y) q++; } if (q < 3 || (v.x * M.elements[4] + v.z * M.elements[6] < -0.3 * sp && sp > 0.1)) this.packed = false; if (q >= 3 && (this.packed || mouth > 0.35)) k.held = 0.12;
       if (k.held <= 0 || !k.held) k.reach = 0; k.reach = mouth > 0.35 ? 9 : k.reach + (rake / 1.5) * dt * 0.6; if (!(k.held > 0)) k.fits = 9; t2.set(...this.inn, 0).transformDirection(M); }

@@ -138,11 +138,11 @@ export class World {
         if (vn < -1.2 && soil.L[i] > 0.02) { const a = Math.min(soil.L[i] * 0.3, -vn * 0.004 * Math.min(4, b.mass / 300)); soil.compact(i, a); soil.touch(i); }
         if (vn < -1.5 && soil.M[i] < 0.35 && Math.random() < 0.3) this.grains.dust(x, g, z, 0.8, soil.E[i], soil.K[i]);
         if (vn < -0.7) this.hit(s.w, -vn, b.mass, b.mat, soil.L[i] > 0.03 ? 'sand' : 'earth', b);
-        v1.copy(s.w).addScaledVector(n, -s.r); this.contact(b, null, v1, n, Math.min(d, 0.25), b.mu);
+        v1.copy(s.w).addScaledVector(n, -s.r); soil.drift(i, this.contact(b, null, v1, n, Math.min(d, 0.25), b.mu).rv);
       } else if (low < g) {
         const B = b.bed || (b.bed = this.bed(b)), sunk = Math.max(0, B.h + B.x * (x - b.pos.x) + B.z * (z - b.pos.z) - low), t = Math.min(s.r, Math.max(0.03, sunk)), A = s.foot || Math.PI * t * (2 * s.r - t) * (s.wide || 1), M = soil.M[i];
-        b.contacts++; b.sand++; b.pointVel(s.w, s.v); const vn = s.v.dot(n), vh = Math.hypot(s.v.x, s.v.z), soft = M > 0.75 ? 1 - (M - 0.75) * 2.8 : 1;
-        v1.copy(s.w); v1.y -= s.r; const c = this.contact(b, null, v1, n, 0, b.mu); c.max = A * ((2.5e4 * (1 - 0.85 * Math.min(1, vh * 3)) + 3.5e5 * sunk) * soft + (vn < 0 ? RHO * vn * vn : 0)) * dt;
+        b.contacts++; b.sand++; b.pointVel(s.w, s.v); soil.drift(i, s.v); const vn = s.v.dot(n), vh = Math.hypot(s.v.x, s.v.z), soft = M > 0.75 ? 1 - (M - 0.75) * 2.8 : 1;
+        v1.copy(s.w); v1.y -= s.r; const c = this.contact(b, null, v1, n, 0, b.mu); soil.drift(i, c.rv); c.max = A * ((2.5e4 * (1 - 0.85 * Math.min(1, vh * 3)) + 3.5e5 * sunk) * soft + (vn < 0 ? RHO * vn * vn : 0)) * dt;
         // (sliding shears the surface, which then carries less). Soil in front has to be ploughed out of the way.
         if (vh > 0.02) { const w = s.foot ? Math.sqrt(s.foot) : 2 * Math.sqrt(t * (2 * s.r - t)), F = Math.min((6.4e4 * sunk * sunk * w + RHO * w * t * vh * vh) * dt, 0.3 * b.mass * vh / b.spheres.length); fl.set(-s.v.x / vh * F, 0, -s.v.z / vh * F); b.impulse(fl, s.w); }
         if (vn < -1) this.hit(s.w, -vn, b.mass, b.mat, 'sand', b); if (vn < -2.2) { this.kick(i, x, z, -vn, A); }

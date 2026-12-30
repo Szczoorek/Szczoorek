@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { site } from './_site.js';
-import { N, DX } from '../js/soil.js';
+import { N, DX, HALF } from '../js/soil.js';
 
 test('soil is conserved while it avalanches', () => {
   const { s } = site({ machines: false, props: false }), S = s.soil, before = S.volume();
@@ -34,4 +34,13 @@ test('still water lies level', () => {
 test('settled ground goes to sleep', () => {
   const { s } = site({ machines: false, props: false }), S = s.soil; for (let k = 0; k < 900; k++) S.relax();
   const awake = S.act.reduce((a, b) => a + (b > 0), 0); assert.equal(awake, 0, `${awake} tiles still sliding`);
+});
+
+test('a collapsing heap of sand picks up speed and runs out as far as in the laboratory', () => {
+  // Lube and others (2005): a wall of dry sand 1.2 m thick each way and 2.4 m high spreads by 2.5 times its thickness.
+  const { s } = site({ machines: false, props: false }), S = s.soil, y = 0.5; S.act.fill(0); S.run.fill(0);
+  for (let i = 0; i < N * N; i++) { const x = (i % N + 0.5) * DX - HALF, z = ((i / N | 0) + 0.5) * DX - HALF, h = 0.01 + (Math.abs(x) < 1.2 && Math.abs(z) < 4 ? 2.4 : 0); S.C[i] = S.I[i] = y - 0.01; S.R[i] = -4; S.L[i] = h; S.H[i] = S.C[i] + h; S.E[i] = S.K[i] = S.G[i] = S.F[i] = S.ux[i] = S.uz[i] = 0; S.zs[i] = 1; S.M[i] = 0.05; S.W[i] = 0; S.jit[i] = 1; if (h > 1) S.touch(i); }
+  const v0 = S.volume(), front = () => { let r = 0; for (let k = N / 2; k < N - 4; k++) if (S.H[N / 2 * N + k] - y > 0.04) r = (k + 1) * DX - HALF; return r - 1.2; };
+  for (let k = 0; k < 20; k++) S.relax(); const early = front(); for (let k = 0; k < 160; k++) S.relax(); const far = front();
+  assert.ok(early < 0.7 * far, `ran ${early.toFixed(1)} of ${far.toFixed(1)} m in a third of a second`); assert.ok(far > 2.4 && far < 4, `ran out ${far.toFixed(1)} m, laboratory 3.6`); assert.ok(Math.abs(S.volume() - v0) < 1e-3);
 });
