@@ -13,7 +13,7 @@ test('the excavator digs, lifts and dumps, and no soil is lost', () => {
 });
 
 test('the loader fills its bucket from the sand face', () => {
-  const { ex, loader: ld, run, place } = site({ props: false }); place(ex, -20, 30); ex.on = false; place(ld, 15, -10, 58); ld.in = { lift: -1, curl: -0.2 }; run(100); ld.in = { drive: 0.6 }; run(240); ld.in = { drive: 0.4, curl: 1, lift: 0.3 }; run(120); ld.in = { drive: -0.6, curl: 1 }; run(100);
+  const { ex, truck, loader: ld, run, place } = site({ props: false }); place(ex, -20, 30); ex.on = false; place(truck, -30, 30); place(ld, 15, -10, 58); ld.in = { lift: -1, curl: -0.2 }; run(100); ld.in = { drive: 0.6 }; run(240); ld.in = { drive: 0.4, curl: 1, lift: 0.3 }; run(120); ld.in = { drive: -0.6, curl: 1 }; run(100);
   assert.ok(ld.containers[0].vol > 1.5, `bucket holds ${ld.containers[0].vol.toFixed(2)} m3`); assert.ok(upright(ld) > 0.93);
 });
 

@@ -24,7 +24,7 @@ export class Container {
     this.vol = 0; this.water = 0; this.waterLevel = -9;
     this.mat = new Matrix4(); this.inv = new Matrix4(); this.vel = new Vector3(); this.last = new Vector3(); this.acc = new Vector3(); this.lv = new Vector3();
     this.radius = Math.hypot(o.nx * o.dx, o.nz * o.dz) / 2 + 1.2;
-    this.center = new Vector3(); this.first = true; this.version = 0; this.spill = 0;
+    this.center = new Vector3(); this.first = true; this.settle = o.settle ?? 0; this.calm = 0; this.version = 0; this.spill = 0;
     this.struck = 0; for (let i = 0; i < n; i++) this.struck += Math.max(0, (o.strike ? o.strike(this.px(i)) : this.top) - this.f[i]) * this.area;
     this.capacity = this.struck * (o.heap ?? 1.22);
   }
@@ -49,7 +49,7 @@ export class Container {
     if (v <= 0) return;
     this.tint(v, e, k, g, m); this.vol += v;
     const a = clamp(Math.floor((x - this.x0) / this.dx), 0, this.nx - 1), b = clamp(Math.floor((z - this.z0) / this.dz), 0, this.nz - 1);
-    this.s[b * this.nx + a] += v / this.area; this.version++;
+    this.s[b * this.nx + a] += v / this.area; this.version++; this.calm = 0;
   }
   contains(p) {                                // local point within the plan of the opening
     return p.x > this.x0 && p.x < -this.x0 && p.z > this.z0 && p.z < -this.z0;
@@ -66,7 +66,9 @@ export class Container {
       // While the mouth is buried the ground itself keeps the load in, whatever the angle.
       const held = this.held > 0; if (held) { this.held -= dt; _g.set(0, -1, 0); } else _g.set(-this.acc.x, -9.81 - this.acc.y, -this.acc.z).transformDirection(this.inv);
       const gx = _g.x, gy = _g.y, gz = _g.z, { nx, nz, dx, dz, f, s } = this;
-      const m = this.m, tan = (0.62 + 0.14 * this.e + 0.18 * this.k) * (m < 0.45 ? 1 + 0.5 * m : m < 0.8 ? 1.2 : 0.6);
+      // A load that has come to rest stands steeper before it moves again than one still being poured.
+      if (this.settle) this.calm = this.open ? 0 : Math.min(1, this.calm + dt * 0.8);
+      const m = this.m, tan = (1 + this.settle * this.calm) * (0.62 + 0.14 * this.e + 0.18 * this.k) * (m < 0.45 ? 1 + 0.5 * m : m < 0.8 ? 1.2 : 0.6);
       const flow = (d, x, z, da, dist) => {    // d: drop along gravity between two surface points
         const h2 = da * da + dist * dist - d * d, h = h2 > 0 ? Math.sqrt(h2) : 0;
         return d - tan * h;

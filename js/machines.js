@@ -45,10 +45,10 @@ const excavator = () => ({
 export const LDR = { arm: 2.75, bucketW: 2.75, prof: [[-0.6, 0], [-0.64, -0.5], [-0.5, -0.9], [-0.12, -1.05], [0.66, -1.05]], at: [0.56, 0.75] };
 const strike = (x, h, l) => lerp(0.02, -h + 0.12, clamp((x + l / 2) / l));
 const loader = () => ({
-  name: 'Wheel loader', id: 'loader', mass: 15200, vmax: 8.5, torque: 2.6e4, wheelGain: 9e3, brake: 2.4e4, power: 145e3, steerMax: 0.66, steerRate: 0.75, wheelbase: 3, guard: 'arm', axles: [[0, 2, 0.17]], // rear axle pivots under the frame
+  name: 'Wheel loader', id: 'loader', mass: 15200, vmax: 8.5, torque: 2.6e4, wheelGain: 9e3, brake: 2.4e4, power: 145e3, steerMax: 0.66, steerRate: 0.75, wheelbase: 3, guard: 'arm', axles: [[0, 2, 0.1]], // rear axle pivots under the frame
   links: [
-    { id: 'chassis', mass: 9000, com: [-1.55, 1.15, 0], box: [2.9, 1.6, 2.2] },
-    { id: 'artic', parent: 'chassis', at: [0, 0.85, 0], axis: 'y', min: -1, max: 1, mass: 3300, com: [1.2, 0.1, 0], box: [1.8, 1, 2.2] },
+    { id: 'chassis', mass: 9000, com: [-1.55, 0.92, 0], box: [2.9, 1.6, 2.2] },
+    { id: 'artic', parent: 'chassis', at: [0, 0.85, 0], axis: 'y', min: -1, max: 1, mass: 3300, com: [1.2, -0.05, 0], box: [1.8, 1, 2.2] },
     { id: 'arm', parent: 'artic', at: [0.3, 1.1, 0], axis: 'z', min: -0.67, max: 0.7, q0: -0.5, rate: 0.42, rateDn: 0.5, input: 'lift', tmax: 3.6e5, tdn: 4.5e4, mass: 1300, com: [1.4, 0, 0], box: [2.8, 0.5, 1.4] },
     { id: 'bucket', parent: 'arm', at: [2.75, 0, 0], axis: 'z', comp: 0.94, min: -1.12, max: 0.74, q0: 0.35, rate: 0.95, input: 'curl', tmax: 1.9e5, mass: 1300, com: [0.4, 0.1, 0], box: [1.2, 1, 2.7] },
   ],
@@ -68,7 +68,7 @@ const loader = () => ({
 });
 
 // ---- Articulated dump truck, 17 t empty
-export const ADT = { bedL: 4.4, bedW: 2.4, at: [1.35, 1.32], hinge: [-2.55, 1.35] };
+export const ADT = { bedL: 4.4, bedW: 2.4, at: [1.35, 1.32], hinge: [-2.55, 1.35] }, GATE = [-0.99, 1.37]; // tailgate hinge
 const bedFloor = x => x < -1.15 ? lerp(-0.42, -1.12, (x + 2.2) / 1.05) : x > 1.75 ? lerp(-1.12, -0.5, (x - 1.75) / 0.45) : -1.12;
 const truck = () => ({
   name: 'Dump truck', id: 'truck', mass: 17500, vmax: 11, torque: 2.1e4, wheelGain: 9e3, brake: 2.4e4, power: 210e3, steerMax: 0.72, steerRate: 0.7, wheelbase: 4, axles: [[0, 3, 0.16], [1, 2, 0.17], [4, 5, 0.17]], // front axle pivots, rear pairs ride on walking beams
@@ -83,15 +83,18 @@ const truck = () => ({
       boxAt('bed', -0.85, 3.6, 0.2, 1.36, s * 1.28 - 0.05, s * 1.28 + 0.05, { gap: 0.25 }), boxAt('artic', 1.0, 2.5, 0.62, 0.74, s > 0 ? 0.78 : -1.36, s > 0 ? 1.36 : -0.78)]),
     boxAt('chassis', -3.0, 1.25, 0.6, 1.15, -0.5, 0.5), boxAt('artic', 1.45, 3.15, -0.35, 0.9, -0.78, 0.78), boxAt('artic', 0.1, 1.45, 0.3, 2.1, -0.76, 0.76), boxAt('artic', 2.85, 3.19, -0.4, 0.2, -1.2, 1.2),
     beam('bed', [-0.85, 0.9], [0.2, 0.18], 0.05, 1.26, 0, { gap: 0.25 }), beam('bed', [0.2, 0.16], [3.1, 0.16], 0.05, 1.26, 0, { gap: 0.25 }), beam('bed', [3.1, 0.18], [3.58, 0.8], 0.05, 1.26), beam('bed', [3.6, 0.8], [3.6, 1.7], 0.05, 1.3), beam('bed', [3.6, 1.7], [4.68, 1.72], 0.05, 1.3),
+    { ...boxAt('bed', GATE[0] - 0.04, GATE[0] + 0.04, GATE[1] - 0.5, GATE[1], -1.2, 1.2, { ground: false, gap: 0.25 }), gate: true },
   ],
   colliders: [
     ...[-1, 1].flatMap(s => [['artic', 1.75, -0.17, s * 1.02, 0.7, 'wheel'], ['chassis', -0.62, 0.78, s * 1.02, 0.7, 'wheel'], ['chassis', -2.28, 0.78, s * 1.02, 0.7, 'wheel'], ['artic', 1.0, 0.9, s * 0.6, 0.6], ['artic', 2.4, 0.5, s * 0.6, 0.55], ['chassis', 0.4, 0.95, s * 0.4, 0.35]]), ['artic', 1.0, 1.7, 0, 0.6],
     ...range(6, i => i).flatMap(i => [-1.25, 1.25].flatMap(z => [['bed', -0.75 + i * 0.85, 1.15, z, 0.16, 'dry'], ['bed', -0.5 + i * 0.8, 0.55, z, 0.2, 'dry']])), ...range(7, i => i).flatMap(i => [-0.95, -0.3, 0.3, 0.95].map(z => ['bed', -0.5 + i * 0.62, 0.02, z, 0.18, 'dry'])),
   ],
   tools: [{ type: Hold, link: 'bed', frame: T(ADT.at[0], ADT.at[1], 0),
-    container: new Container({ nx: 22, nz: 12, dx: 0.2, dz: 0.2, floor: bedFloor, rim: s => s === 0 ? -9 : s === 1 ? 0.3 : 0, strike: x => x < -1 ? lerp(-0.35, 0, (x + 2.2) / 1.2) : 0, comY: -0.6, heap: 1.22 }) }],
+    container: new Container({ nx: 22, nz: 12, dx: 0.2, dz: 0.2, floor: bedFloor, rim(s) { return s === 0 ? (this.open ? -9 : 0) : s === 1 ? 0.3 : 0; }, strike: () => 0, comY: -0.6, heap: 1.22, settle: 0.45 }) }],
 });
-export function Hold(m, o) { const k = o.container; k.link = m.by[o.link]; k.frame = o.frame; m.containers.push(k); this.c = k; this.step = () => {}; } // load carrier without a cutting edge
+export function Hold(m, o) { const k = o.container; k.link = m.by[o.link]; k.frame = o.frame; m.containers.push(k); this.c = k; let gate;
+  this.step = () => { k.open = k.link.q > 0.05; gate = gate || m.body.shapes.find(s => s.gate); if (gate) gate.lm.makeRotationZ(-k.link.q).setPosition(GATE[0] - Math.sin(k.link.q) * 0.25, GATE[1] - Math.cos(k.link.q) * 0.25, 0); };
+ } // load carrier without a cutting edge; the tailgate swings open as it rises
 
 // ---- Bulldozer, 20 t
 export const DOZ = { bladeW: 3.3, bladeH: 1.15, edge: [2.45, -0.7, 0] };

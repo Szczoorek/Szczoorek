@@ -1,6 +1,6 @@
 // The five machines, built part by part in the same frames the physics uses.
 import { THREE, Kit, mat, merge, prism, plan, box, cyl, cylX, cylY, lathe, tube, rail, between, bolts, louvres, gear, shoe, tyre, rim, Ram, materials, decal } from './parts.js';
-import { EXC, LDR, ADT, TRC } from './machines.js';
+import { EXC, LDR, ADT, GATE, TRC } from './machines.js';
 
 const { Vector3, Matrix4, Group } = THREE;
 const FLIP = mat(0, 0, 0, Math.PI);           // container frame -> excavator bucket frame
@@ -229,13 +229,15 @@ function truck(scene, L, M) {
   const nm = decal('TYTAN', 0.9, 0.22); nm.position.set(2.15, 0.32, 0.785); const n2 = nm.clone(); n2.position.z *= -1; n2.rotation.y = Math.PI; L.artic.add(nm, n2);
   // Body: hopper with ribs; same shape as its load grid.
   const b = new Kit(), fl = [[-2.22, -0.42], [-1.15, -1.12], [1.75, -1.12], [2.22, -0.5], [2.22, 0.3]], f = mat(ADT.at[0], ADT.at[1], 0);
-  b.add(M.bucket, sheet(fl, 0.05, 2.5), f); const side = [[-2.3, -0.4, 0], [-1.15, -1.17, 0], [1.75, -1.17, 0], [2.24, -0.52, 0], [2.24, 0.3, 0.02], [1.9, 0.02, 0.05], [-1.0, 0.02, 0.05], [-2.3, -0.3, 0.05]];
-  b.mirror(s => { b.add(M.bucket, prism(side, 0.05, { r: 0 }), f.clone().multiply(mat(0, 0, s * 1.25))).add(M.bucket, sheet([[-2.3, -0.34], [-1.0, 0.0], [2.2, 0.0]], 0.11, 0.13), f.clone().multiply(mat(0, 0.03, s * 1.29))); for (let i = 0; i < 6; i++) { const x = -1.35 + i * 0.62, y0 = x < -1.15 ? -1.0 : -1.12; b.add(M.bucket, box(0.1, -y0 - 0.05, 0.09, 0.012), f.clone().multiply(mat(x, y0 / 2 - 0.03, s * 1.315))); } });
+  b.add(M.bucket, sheet(fl, 0.05, 2.5), f); const side = [[-2.3, -0.4, 0], [-1.15, -1.17, 0], [1.75, -1.17, 0], [2.24, -0.52, 0], [2.24, 0.3, 0.02], [1.9, 0.02, 0.05], [-2.12, 0.02, 0.05], [-2.3, -0.06, 0.03]];
+  b.mirror(s => { b.add(M.bucket, prism(side, 0.05, { r: 0 }), f.clone().multiply(mat(0, 0, s * 1.25))).add(M.bucket, sheet([[-2.28, 0.0], [2.2, 0.0]], 0.11, 0.13), f.clone().multiply(mat(0, 0.03, s * 1.29))); for (let i = 0; i < 6; i++) { const x = -1.35 + i * 0.62, y0 = x < -1.15 ? -1.0 : -1.12; b.add(M.bucket, box(0.1, -y0 - 0.05, 0.09, 0.012), f.clone().multiply(mat(x, y0 / 2 - 0.03, s * 1.315))); } });
   for (let i = 0; i < 6; i++) b.add(M.bucket, box(0.1, 0.09, 2.5, 0.012), f.clone().multiply(mat(-1.05 + i * 0.55, -1.2, 0))); b.add(M.bucket, sheet([[2.22, 0.3], [2.75, 0.42], [3.35, 0.42]], 0.045, 2.3), f); for (const z of [-0.5, 0.5]) b.add(M.frame, box(3.4, 0.12, 0.12, 0.015), f.clone().multiply(mat(0.1, -1.28, z)));
   b.mirror(s => b.add(M.black, box(0.03, 0.62, 0.55, 0.01), mat(-0.62, -0.05, s * 0.98))); b.build(L.bed);
+  // Tailgate: hangs from its top hinge, latched shut until the body rises.
+  const g = new Kit(), gate = new Group(); gate.position.set(...GATE, 0); L.bed.add(gate); g.add(M.bucket, box(0.05, 0.52, 2.42, 0.012), mat(0, -0.26, 0)).add(M.bucket, box(0.09, 0.08, 2.42, 0.012), mat(-0.03, -0.46, 0)).add(M.bucket, box(0.09, 0.08, 2.42, 0.012), mat(-0.03, -0.1, 0)).add(M.steel, cyl(0.035, 2.66, 14), mat(0, 0, 0)); for (const z of [-0.8, 0, 0.8]) g.add(M.bucket, box(0.08, 0.4, 0.09, 0.012), mat(-0.03, -0.28, z)); g.mirror(s => g.add(M.frame, box(0.16, 0.12, 0.05, 0.01), mat(0.05, 0, s * 1.31))); g.build(gate);
   const hz = decal('', 1.9, 0.13, { hazard: true }); hz.position.set(3.185, 0.08, 0).setX(3.187); hz.rotation.y = Math.PI / 2; L.artic.add(hz);
   const rams = [-0.62, 0.62].map(z => new Ram(scene, M, L.chassis, [0.35, 0.8], L.bed, [2.0, 0.35], 0.085, 0.72, z)).concat([-0.3, 0.3].map(z => new Ram(scene, M, L.chassis, [0.55, 1.0], L.artic, [0.42, 0.02], 0.05, 0.4, z)));
-  let W; return { wheels: { rim: 0.5, kind: 'rock' }, update(s) { W = W || this.w; spin(W, s); for (const q of rams) q.update(); }, eye: { link: 'artic', p: [0.72, 1.78, 0] }, exhaust: { link: 'artic', p: [0.08, 2.3, -0.92] }, lamps: { link: 'artic', p: [3.1, 0.6, 0] } };
+  let W; return { wheels: { rim: 0.5, kind: 'rock' }, update(s) { W = W || this.w; spin(W, s); gate.rotation.z = -Math.max(0, s.by.bed.q - 0.03); for (const q of rams) q.update(); }, eye: { link: 'artic', p: [0.72, 1.78, 0] }, exhaust: { link: 'artic', p: [0.08, 2.3, -0.92] }, lamps: { link: 'artic', p: [3.1, 0.6, 0] } };
 }
 
 // ------------------------------------------------------------------ bulldozer

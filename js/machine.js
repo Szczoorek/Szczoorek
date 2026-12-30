@@ -31,7 +31,7 @@ export class Machine {
     // Spheres only float the machine; solid shapes do all the touching.
     this.colliders = (spec.colliders || []).map(k => ({ lk: this.by[k[0]], lp: new Vector3(k[1], k[2], k[3]), s: { p: V(), r: k[4], dry: k[5] === 'dry' } }));
     const y = Math.max(...spec.units.map(u => { a.set(...u.p).applyAxisAngle(AX.y, yaw); return world.soil.heightAt(x + a.x, z + a.z); }));
-    this.body = world.add(new Body({ pos: new Vector3(x, y + 0.03, z), quat: new Quaternion().setFromAxisAngle(AX.y, yaw), mass: 1, spheres: this.colliders.map(k => k.s), shapes: (spec.shapes || []).map(q => { const s = new Shape(...q.s); s.lk = this.by[q.link]; if (q.track !== undefined) s.track = q.track; return s; }), mu: 0.35, roll: 0, type: 'machine' }));
+    this.body = world.add(new Body({ pos: new Vector3(x, y + 0.03, z), quat: new Quaternion().setFromAxisAngle(AX.y, yaw), mass: 1, spheres: this.colliders.map(k => k.s), shapes: (spec.shapes || []).map(q => { const s = new Shape(...q.s); s.lk = this.by[q.link]; if (q.track !== undefined) s.track = q.track; if (q.gate) s.gate = true; return s; }), mu: 0.35, roll: 0, type: 'machine' }));
     this.body.machine = this; this.asleep = false; this.rest = 0; this.restM = 0; this.pdt = 1 / 120;
     for (const s of this.body.shapes) { let l = s.lk; s.moves = false; while (l) { if (l.axis) s.moves = true; l = l.parent === -1 ? null : this.link(l.parent); } s.area = s.type === 0 ? 8 * (s.h[0] * s.h[1] + s.h[1] * s.h[2] + s.h[0] * s.h[2]) / s.pts.p.length : 0; if (s.wheel && s.type === 1) s.unit = this.units.reduce((a, b) => { const d = u => u.lk === s.lk ? u.pv.distanceTo(t1.setFromMatrixPosition(s.lm)) : 99; return d(b) < d(a) ? b : a; }); } this.com = V(); this.origin = new Vector3(x, y + 0.03, z); this.frame = new Matrix4();
     let vol = 0; for (const k of this.colliders) vol += 4.19 * k.s.r ** 3; this.body.solid = Math.min(0.9, (spec.mass / (spec.density || 3800)) / vol);
@@ -52,6 +52,7 @@ export class Machine {
       } else if (l.grade) l.py = undefined;
       // Bucket levelling: a loaded bucket stops curling once its opening is level, so it does not spill backwards.
       if (l.hold && this.assist && u * (l.sign || 1) > 0) { const k = this.containers[0], t = k.mat.elements[1]; if (k.vol > 0.05 && t > 0.02 && k.mat.elements[5] > 0) u *= clamp(1 - (t - 0.02) * 9) ; if (Math.abs(u) < 0.06) u = 0; }
+      if (this.aid && this.aid.low && l.id === this.spec.guard && l.q > -0.45) u = -0.8;
       if (this.room && l.id === this.spec.guard && (u > 0 ? this.room.u : this.room.d) < 0.08) { this.warn = u > 0 ? 'above' : this.warn; u = 0; }
       let want = u * (u > 0 ? l.rate : l.rateDn || l.rate) * (l.grade && this.grade !== null ? 1 : this.share);
       l.push += (l.ext - l.push) * 0.3; l.ext = 0; const Ld = l.load + l.push, r = Ld / (Ld > 0 && l.tdn ? l.tdn : l.tmax); // external moment over cylinder capacity (relief valve)
@@ -180,9 +181,31 @@ export class Machine {
     const v = Math.sqrt(3 * Math.max(0, g)); if (v < 0.25) this.warn = th > 0 ? 'front' : 'back'; return v < Math.abs(th) * vm ? Math.sign(th) * v / vm : th;
   }
 
+  // Tilt aid on the loader. The lean is compared with the angle at which the machine, with this load at
+  // this height, would go over. It eases off in turns, then lowers the arms, then refuses to drive further into it.
+  steady(th) {
+    const S = this.spec, e = this.frame.elements, C = this.com, h = Math.max(0.6, C.y), A = this.aid || (this.aid = { r: 0, last: 0, bar: 0, turn: 9, low: false }); A.low = false; A.turn = 9; if (!this.on || !this.assist) { A.bar = 0; return th; }
+    A.turn = 3.2 / h; const roll = Math.abs(Math.asin(clamp(e[9], -1, 1))) / Math.atan(0.95 / h), pitch = Math.asin(clamp(e[1], -1, 1)), nose = Math.abs(pitch) / Math.atan((pitch < 0 ? 1.45 - C.x : C.x + 1.5) / h), r = Math.max(roll, nose);
+    A.r += (r - A.r) * 0.2; const v = this.speed; A.low = A.r > 0.38;
+    if (A.r > 0.5 && !A.bar && A.r > A.last + 1e-4 && Math.abs(v) > 0.05) A.bar = Math.sign(v); if (A.r < 0.42) A.bar = 0; A.last = A.r;
+    if (A.r > 0.38) this.warn = 'lean'; if (A.bar && th * A.bar > 0) return 0;
+    if (th && this.edge(Math.sign(th), Math.abs(v))) { this.warn = 'edge'; return 0; }
+    const t = Math.abs(Math.tan(this.steer)) / S.wheelbase, top = Math.min(t > 0.01 ? Math.sqrt(A.turn / t) : 99, A.r > 0.25 ? 1.2 : 99); return Math.abs(v) > top && v * th > 0 ? 0 : th;
+  }
+
+  // Is one leading wheel about to drop off a bank while the other stays up? Straight down a bank is fine.
+  edge(dir, v) {
+    const soil = this.world.soil; let lo = 9, hi = -9;
+    for (const u of this.units) {
+      if ((u.p[0] > 0 ? 1 : -1) !== dir) continue; const e = u.lk.world.elements, h = soil.heightAt(u.contact.x, u.contact.z); let drop = 0;
+      for (const r of [0.6, 1.2, 1.2 + v * v / 7]) drop = Math.max(drop, h - soil.heightAt(u.contact.x + e[0] * dir * r, u.contact.z + e[2] * dir * r));
+      lo = Math.min(lo, drop); hi = Math.max(hi, drop);
+    }
+    return hi > 0.6 && hi - lo > 0.45;
+  }
   drive(dt) {
     const S = this.spec, I = this.in; let th = this.on ? clamp(I.drive || 0, -1, 1) : 0; const st = this.on ? clamp(I.steer || 0, -1, 1) : 0, arm = this.by.arm, fast = (I.fast ? 1 : 0.55) * (arm && this.assist && arm.q > 0.1 ? 0.45 : 1); // creep with the load up high
-    const sp = this.speed; let demand = 0; if (S.guard) { this.sense(); th = this.heed(th, S.vmax * fast); }
+    const sp = this.speed; let demand = 0; if (S.guard) { this.sense(); th = this.steady(this.heed(th, S.vmax * fast)); }
     if (S.tracked) {
       const vm = S.vmax * fast;
       for (let s = 0; s < 2; s++) {            // 0 left, 1 right; hydrostatic, independent
@@ -193,7 +216,7 @@ export class Machine {
         k.v += (F - (k.R || 0)) / S.trackMass * dt; k.R = 0; k.s += k.v * dt;
       }
     } else {
-      const steer = S.steerMax * st * (1 - 0.55 * clamp(Math.abs(sp) / S.vmax));
+      let steer = S.steerMax * st * (1 - 0.55 * clamp(Math.abs(sp) / S.vmax)); if (this.aid) { const m = Math.atan(this.aid.turn * S.wheelbase / (sp * sp + 0.01)); steer = clamp(steer, -m, m); }
       this.steer += clamp(steer - this.steer, -S.steerRate * dt, S.steerRate * dt);
       if (this.by.artic) { const l = this.by.artic; l.q = -this.steer; }
     }
