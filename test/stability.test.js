@@ -50,3 +50,14 @@ test('steering away from an edge always gets the loader clear', () => {
     assert.ok(far >= 4, `only ${far.toFixed(1)} m clear from ${x}, ${z}`); assert.ok(max < 26, `rolled ${max.toFixed(0)} degrees from ${x}, ${z}`);
   }
 });
+
+test('the loader gets out of a tight spot without going to and fro', () => {
+  // Narrow ledges and dead ends where it used to change direction up to nine times: [ledge x, z, way down, heading off that, steer away, forwards or backwards]
+  for (const [x, z, down, off, st, dir = 1] of [[21, -32, 135, 70, 1], [-37, -33, 0, 65, 1], [36, -17, 135, -120, -1], [18, -25, 90, 50, 1], [30, -28, 90, -78, -1, -1], [28, -29, 90, 110, 1]]) {
+    const { loader: ld, truck, ex, run, place } = site({ props: false }), t = down / 57.3; place(truck, -30, 30); place(ex, -20, 38); place(ld, x - Math.cos(t) * 1.7, z - Math.sin(t) * 1.7, -(down + off)); run(60); let k = 0, stop = 0;
+    while (k++ < 420 && stop < 40) { ld.in = { drive: dir }; run(1); stop = ld.warn === 'edge' ? stop + 1 : 0; } assert.ok(stop >= 40, `stopped at the edge near ${x}, ${z}`);
+    const p = ld.origin.clone(); let turns = 0, d = 0, far = 0, max = 0; ld.in = { drive: dir, steer: st };
+    for (k = 0; k < 900; k++) { run(1); const v = ld.speed, q = Math.abs(v) > 0.3 ? Math.sign(v) : d; if (d && q !== d) turns++; d = q; far = Math.max(far, ld.origin.distanceTo(p)); max = Math.max(max, Math.abs(Math.asin(ld.frame.elements[9])) * 57.3); }
+    assert.ok(turns <= 2, `changed direction ${turns} times near ${x}, ${z}`); assert.ok(far >= 4, `only ${far.toFixed(1)} m clear from ${x}, ${z}`); assert.ok(max < 26, `rolled ${max.toFixed(0)} degrees near ${x}, ${z}`);
+  }
+});

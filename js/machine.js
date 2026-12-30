@@ -191,20 +191,27 @@ export class Machine {
     if (A.r > 0.38) this.warn = 'lean';
     const way = Math.sign(th), max = S.steerMax, ask = st * max, held = A.hold > 0 && A.way === way; if (!th) return th;
     // Stop before ground that would lean it too far. Stay stopped for a moment, or it would creep over.
-    if (this.path(this.steer, way, Math.abs(v)) > 0.28 || held && Math.abs(st) > 0.1 && this.path(ask, way, 0.8, 3) > 0.28) { A.hold = 45; A.way = way; } else if (A.hold > 0) A.hold--;
+    if (this.path(this.steer, way, Math.abs(v)) > 0.28 || held && Math.abs(st) > 0.1 && (A.plan ? Math.abs(this.steer - ask) > 0.25 || this.path(ask, way, 0.8, 5) > 0.22 : this.path(ask, way, 0.8, 3) > 0.28)) { A.hold = 45; A.way = way; } else if (A.hold > 0) A.hold--;
     if (A.hold > 0 && A.way === way || A.bar === way || A.plan && A.plan[0].d !== way) {
-      if (!A.bar) this.warn = 'edge'; if (Math.abs(st) <= 0.1) { A.plan = null; A.wait = A.stall = 0; return 0; }
+      if (!A.bar) this.warn = 'edge'; if (Math.abs(st) <= 0.1) { A.plan = A.best = null; A.tier = A.wait = A.stall = 0; return 0; }
       if (!A.spot) { A.spot = this.stance; A.stuck = []; } // where it was stopped, so that a way out does not lead back there
       // The driver is steering: follow the best way out, and look for another only when it ends, no longer holds or stops working.
       if (A.wait > 0) { A.wait--; return 0; }
-      A.stall = (A.stall || 0) + 1; A.gone = (A.gone || 0) + v * dt;
-      const was = A.plan && A.plan[0]; if (was && A.gone * was.d > 0.5) { A.gone -= 0.5 * was.d; A.stall = 0; if (A.plan.shift() && !this.holds(A.plan)) A.plan = null; }
-      if (was && A.stall > (A.gone * was.d < 0.12 ? 240 : 600)) { A.stuck.push({ ...was, p: this.stance }); A.plan = null; } // half a metre should not take that long: not that way
-      if (!A.plan) { A.gone = A.stall = 0; A.plan = this.wayOut(way, ask, was, A.stuck); if (!A.plan) return 0; }
-      const { s: line, d, lean } = A.plan[0]; A.aim = line; A.easy = 360; if (d !== way) { th = this.heed(d, S.vmax * 0.3); this.warn = this.warn || 'shunt'; } else if (!A.bar) this.warn = 'along';
-      const wait = Math.abs(line - this.steer) > 0.15 && this.path(this.steer, d, 0.8, 0.6) > Math.max(0.28, lean + 0.02); return wait || v * d > 0.9 ? 0 : th;
+      A.stall = (A.stall || 0) + 1; A.gone = (A.gone || 0) + v * dt; const at = this.stance;
+      const was = A.plan && A.plan[0]; if (was && ((at[0] - was.p[0]) * Math.cos(was.p[2]) + (at[1] - was.p[1]) * Math.sin(was.p[2])) * was.d > -0.03) { A.gone = A.stall = 0; if (A.plan.shift() && !this.holds(A.plan)) A.plan = null; }
+      if (was && A.stall > (A.gone * was.d < 0.12 ? 240 : 600)) { A.stuck.push({ ...was, p: at }); A.plan = null; } // half a metre should not take that long: not that way
+      const fresh = !A.plan; if (fresh) { A.gone = A.stall = 0; if (was) A.from = was; A.plan = this.wayOut(way, ask, A.from, A.stuck); if (!A.plan) return 0; }
+      // The bend for this stretch, corrected to stay on the route
+      const { s: bend, d, lean, p: to } = A.plan[0], off = to[2] - at[2], side = (to[1] - at[1]) * Math.cos(at[2]) - (to[0] - at[0]) * Math.sin(at[2]) - 0.5 * off * d * 0.5;
+      const swing = Math.sin(bend) / (this.wheels.lf * Math.cos(bend) + this.wheels.lr) * d * Math.min(0.5, Math.abs((to[0] - at[0]) * Math.cos(at[2]) + (to[1] - at[1]) * Math.sin(at[2])));
+      const line = clamp(bend + clamp(0.9 * d * (off - swing) + 0.5 * side, -0.25, 0.25), -max, max); A.aim = line;
+      A.easy = 360; if (d !== way) { th = this.heed(d, S.vmax * 0.3); this.warn = this.warn || 'shunt'; } else if (!A.bar) this.warn = 'along';
+      // Set the wheels for a new direction before moving off; from then on it steers as it rolls, as the route allows for.
+      const turn = Math.abs(line - this.steer); if (fresh) A.set = v * d > 0.15 && turn < 0.4 ? d : 0;
+      if (A.set !== d) { if (turn > 0.1) return 0; A.set = d; }
+      const wait = turn > 0.15 && this.path(this.steer, d, 0.8, 0.6) > Math.max(0.28, lean + 0.02); return wait || v * d > 0.9 ? 0 : th;
     }
-    A.plan = null; if (A.easy > 0) A.easy--; else A.spot = null; // take it slowly for a moment after leaving an edge
+    A.plan = A.best = A.from = null; if (A.easy > 0) A.easy--; else A.spot = null; // take it slowly for a moment after leaving an edge
     const t = Math.abs(Math.tan(this.steer)) / S.wheelbase, top = Math.min(t > 0.01 ? Math.sqrt(A.turn / t) : 99, A.r > 0.25 || A.easy > 0 ? 1.2 : 99); return Math.abs(v) > top && v * th > 0 ? 0 : th;
   }
 
@@ -214,6 +221,8 @@ export class Machine {
     const soil = this.world.soil, { lf, lr, half } = this.wheels, out = half + 0.55, side = (x, z, h, o) => soil.heightAt(x - Math.sin(h) * o, z + Math.cos(h) * o), h = a + s, fx = x + lf * Math.cos(h), fz = z + lf * Math.sin(h), rx = x - lr * Math.cos(a), rz = z - lr * Math.sin(a);
     return [0.5 * (side(fx, fz, h, -half) + side(fx, fz, h, -out)), 0.5 * (side(fx, fz, h, half) + side(fx, fz, h, out)), 0.5 * (side(rx, rz, a, -half) + side(rx, rz, a, -out)), 0.5 * (side(rx, rz, a, half) + side(rx, rz, a, out))];
   }
+  // How far that would lean it: the worse of the two axles, less the little that the rear one pivots
+  leaning(f) { const w = 2 * this.wheels.half; return Math.max(Math.abs(Math.atan2(f[1] - f[0], w)), Math.abs(Math.atan2(f[3] - f[2], w)) - 0.08); }
   // Roll the machine d metres on (x, z, heading) with the hinge bent by s
   roll(p, s, d) { const { lf, lr } = this.wheels, t = Math.sin(s) / (lf * Math.cos(s) + lr) * d, h = p[2] + s, m = h + t / 2; return [p[0] + lf * (Math.cos(h) - Math.cos(h + t)) + Math.cos(m) * d, p[1] + lf * (Math.sin(h) - Math.sin(h + t)) + Math.sin(m) * d, p[2] + t]; }
   get wheels() { if (!this._w) { const f = this.units.find(u => u.p[0] > 0), r = this.units.find(u => u.p[0] < 0); this._w = { lf: f.p[0], lr: -r.p[0], half: Math.abs(f.p[2]) }; } return this._w; }
@@ -224,11 +233,11 @@ export class Machine {
   // fine. With a `reach`, every lean up to that many metres on counts.
   path(steer, dir, v, reach = 0) {
     const roll = Math.asin(clamp(this.frame.elements[9], -1, 1)), w = 2 * this.wheels.half; let p = this.stance, gone = 0, worst = 0; const f0 = this.footing(...p, steer), base = [Math.max(f0[0], f0[1]), Math.max(f0[2], f0[3])];
-    for (const r of reach ? [0.5, 1, 1.5, 2, 2.5, 3].filter(r => r <= reach) : [0.5, 1, 1.2 + v * v / 7]) {
-      for (let n = Math.ceil((r - gone) / 0.4), d = (r - gone) / n * dir, k = 0; k < n; k++) p = this.roll(p, steer, d); gone = r; const f = this.footing(...p, steer);
+    for (const r of reach ? [0.5, 1, 1.5, 2, 2.5, 3, 4, 5].filter(r => r <= reach) : [0.5, 1, 1.2 + v * v / 7]) {
+      for (let n = Math.ceil((r - gone) / 0.4), d = (r - gone) / n * dir, k = 0; k < n; k++) p = this.roll(p, steer, d); gone = r; const f = this.footing(...p, steer); if (reach) { worst = Math.max(worst, this.leaning(f)); continue; }
       for (let k = 0; k < (dir > 0 ? 1 : 2); k++) { // the front pair sets the lean, the rear axle pivots a little first
-        const l = f[2 * k], q = f[2 * k + 1]; if (!reach && r > 0.6 && Math.min(l, q) > base[k] - 0.3) continue; // rising ground further on is for the bucket to deal with
-        const lean = Math.atan2(q - l, w), A = Math.abs(lean) - k * 0.05; if (A > (lean * roll > 0 && !reach ? Math.abs(roll) : 0) + 0.02) worst = Math.max(worst, A);
+        const l = f[2 * k], q = f[2 * k + 1]; if (r > 0.6 && Math.min(l, q) > base[k] - 0.3) continue; // rising ground further on is for the bucket to deal with
+        const lean = Math.atan2(q - l, w), A = Math.abs(lean) - k * 0.05; if (A > (lean * roll > 0 ? Math.abs(roll) : 0) + 0.02) worst = Math.max(worst, A);
       }
     }
     return worst;
@@ -238,33 +247,39 @@ export class Machine {
   // ground (still well short of tipping), then backing out, and if there is no better, a shorter run.
   // Each has to end further from the trouble spot than it is now, so it cannot go to and fro. One try per step, to keep the frame rate.
   wayOut(way, ask, was, stuck) {
-    const A = this.aid, all = [[way, 10, 0.36], [-way, 8, 0.36], [way, 10, 0.47], [-way, 4, 0.47], [way, 4, 0.47], [-way, 2, 0.5]], [d, run, limit] = all[A.tier = A.tier || 0];
-    const p = this.escape(d, d === way ? ask : 0, was, stuck, run, limit); if (p) A.tier = 0; else if (++A.tier === all.length) { A.tier = 0; A.wait = 50; A.spot = null; } return p;
+    const A = this.aid, all = [[way, 10, 0.36], [-way, 8, 0.36], [way, 10, 0.47], [-way, 4, 0.47], [way, 4, 0.47], [-way, 2, 0.5], [way, 8, 0.52]], [d, run, limit] = all[A.tier = A.tier || 0];
+    let p = this.escape(d, d === way ? ask : 0, was, stuck, run, limit);
+    if (!A.tier && p && p.turns > 1) { A.best = p; A.tier = 1; return null; } // that means shunting: see if simply backing out is less trouble
+    if (A.best) { if (!p || p.turns >= A.best.turns) p = A.best; A.best = null; }
+    if (p) A.tier = 0; else if (++A.tier === all.length) { A.tier = 0; A.wait = 50; A.spot = null; } return p;
   }
+  // Is the rest of the route still good? The ground may have given way, or the machine may have drifted off it.
   holds(plan) {
-    if (!plan.length) return false; let p = this.stance; const w = 2 * this.wheels.half;
-    for (const q of plan) { p = this.roll(p, q.s, q.d * 0.5); const f = this.footing(...p, q.s); if (Math.max(Math.abs(Math.atan2(f[1] - f[0], w)), Math.abs(Math.atan2(f[3] - f[2], w)) - 0.08) > Math.max(0.3, q.lean + 0.1)) return false; }
-    return true;
+    if (!plan.length) return false; let at = this.stance; const [x, z, a] = plan[0].p, bad = (p, q) => this.leaning(this.footing(...p, q.s)) > Math.max(0.3, q.lean + 0.1);
+    if (Math.hypot(at[0] - x, at[1] - z) > 1 || Math.abs(at[2] - a) > 0.45) return false;
+    return !plan.some((q, k) => bad(q.p, q) || k < 3 && bad(at = this.roll(at, q.s, q.d * 0.5), q));
   }
   // A search (A*) over half-metre moves forwards and backwards at different locks for a clear run in one direction.
-  // Leaning, climbing, changing direction and not turning the way the driver asks all cost, so it turns away
+  // Leaning, climbing, scraping a bank, changing direction and not turning the way the driver asks all cost, so it turns away
   // from the edge if it can, shunts if the ledge is narrow, or follows the ledge.
   escape(way, ask, was, stuck, RUN, limit) {
-    const D = 0.5, soil = this.world.soil, heightAt = (x, z) => soil.heightAt(x, z), spot = this.aid.spot, max = this.spec.steerMax, e = this.frame.elements, L0 = Math.abs(Math.asin(clamp(e[9], -1, 1))), { lf, lr, half } = this.wheels, start = this.stance, far = Math.max(RUN * D * 0.7, Math.hypot(start[0] - spot[0], start[1] - spot[1]) + 0.4), seen = new Set(), heap = [];
+    const D = 0.5, soil = this.world.soil, heightAt = (x, z) => soil.heightAt(x, z), spot = this.aid.spot, max = this.spec.steerMax, e = this.frame.elements, { lf, lr, half } = this.wheels, start = this.stance, L0 = Math.max(Math.abs(Math.asin(clamp(e[9], -1, 1))), Math.min(0.56, this.leaning(this.footing(...start, this.steer)))), N0 = Math.abs(Math.asin(clamp(e[1], -1, 1))), far = Math.max(RUN * D * 0.7, Math.hypot(start[0] - spot[0], start[1] - spot[1]) + 0.4), seen = new Set(), heap = [];
     const push = n => { let i = heap.push(n) - 1; while (i) { const q = i - 1 >> 1; if (heap[q].f <= n.f) break; heap[i] = heap[q]; i = q; } heap[i] = n; };
     const pop = () => { const top = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= n.f) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };
-    push({ p: start, s: this.steer, d: was ? was.d : 0, run: 0, g: 0, f: 0, k: 0, from: null });
+    push({ p: start, s: this.steer, d: was ? was.d : 0, turns: 0, run: 0, g: 0, f: 0, k: 0, from: null });
     for (let count = 0; heap.length && count < 1800; count++) {
-      const n = pop(); if (n.run >= RUN && Math.hypot(n.p[0] - spot[0], n.p[1] - spot[1]) > far) { const out = []; for (let q = n; q.from; q = q.from) out.unshift({ s: q.s, d: q.d, lean: q.lean }); return out; }
-      const key = ((((Math.round(n.p[0] * 4) + 500) * 1000 + Math.round(n.p[1] * 4) + 500) * 64 + (Math.round(n.p[2] * 8) & 63)) * 5 + Math.round(n.s / max * 2) + 2) * 32 + n.run * 2 + (n.d > 0 ? 1 : 0); if (seen.has(key)) continue; seen.add(key); if (n.k > 26) continue;
-      for (const d of [way, -way]) for (let c = -2; c <= 2; c++) {
-        const s = c / 2 * max; if (stuck.length && stuck.some(q => q.d === d && Math.abs(q.s - s) < 0.1 && Math.hypot(q.p[0] - n.p[0], q.p[1] - n.p[1]) < 0.6)) continue; // it got stuck doing this
-        const p = this.roll(n.p, s, d * D), F = this.footing(...p, s), front = Math.abs(Math.atan2(F[1] - F[0], 2 * half)), rear = Math.abs(Math.atan2(F[3] - F[2], 2 * half)) - 0.08, lean = Math.max(front, rear), nose = Math.atan2((F[0] + F[1] - F[2] - F[3]) / 2, lf + lr), N = Math.abs(nose);
+      const n = pop(); if (n.run >= RUN && Math.hypot(n.p[0] - spot[0], n.p[1] - spot[1]) > far) { const out = []; for (let q = n; q.from; q = q.from) out.unshift({ s: q.s, d: q.d, p: q.p, lean: q.lean }); out.turns = n.turns; return out; }
+      const key = ((((Math.round(n.p[0] * 4) + 500) * 1000 + Math.round(n.p[1] * 4) + 500) * 64 + (Math.round(n.p[2] * 8) & 63)) * 7 + Math.round(n.s / max * 3) + 3) * 32 + n.run * 2 + (n.d > 0 ? 1 : 0); if (seen.has(key)) continue; seen.add(key); if (n.k > 26) continue;
+      for (const d of [way, -way]) for (let c = -3; c <= 3; c++) {
+        const s = c / 3 * max, turn = n.d && d !== n.d ? 1 : 0; if (turn && RUN < 8 || n.k && !turn && Math.abs(s - n.s) > 0.34) continue; // it can only steer so fast on the move
+        if (stuck.length && stuck.some(q => q.d === d && Math.abs(q.s - s) < 0.1 && Math.hypot(q.p[0] - n.p[0], q.p[1] - n.p[1]) < 0.6)) continue; // it got stuck doing this
+        const p = this.roll(n.p, s, d * D), F = this.footing(...p, s), lean = this.leaning(F), nose = Math.atan2((F[0] + F[1] - F[2] - F[3]) / 2, lf + lr), N = Math.abs(nose);
         const u = d > 0 ? p[2] + s : p[2], o = d * ((d > 0 ? lf : lr) + 1.4), ex = p[0] + Math.cos(u) * o, ez = p[1] + Math.sin(u) * o, rise = heightAt(ex, ez) - (d > 0 ? F[0] + F[1] : F[2] + F[3]) / 2 - 1.4 * d * Math.tan(nose);
         if (rise > (d > 0 ? 0.9 : 0.5) && n.k || Math.max(Math.abs(ex), Math.abs(ez)) > FENCE - (d > 0 ? 0.9 : 0)) continue; // the bumper or bucket would run into it
-        if (lean > Math.max(limit, n.k < 3 ? L0 + 0.03 - n.k * 0.03 : 0) || N > limit + 0.1) continue;
-        const g = n.g + D * (1 + 9 * Math.max(0, lean - 0.16) + 5 * Math.max(0, N - 0.25) + (d === way ? 0.5 * Math.abs(s - ask) : 0.4)) + 0.3 * Math.abs(s - n.s) + (n.d && d !== n.d ? 0.8 : 0), run = d === way ? Math.min(RUN, n.run + 1) : 0;
-        push({ p, s, d, run, g, f: g + (RUN - run) * D, k: n.k + 1, from: n, lean });
+        // If it already leans, the first moves may lean as much, as long as it gets better.
+        if (lean > Math.max(limit, n.k < 4 ? L0 + 0.03 - n.k * 0.03 : 0) || N > Math.max(limit + 0.1, n.k < 4 ? N0 + 0.03 : 0)) continue;
+        const g = n.g + D * (1 + 9 * Math.max(0, lean - 0.16) + 5 * Math.max(0, N - 0.25) + 4 * Math.max(0, rise - 0.1) + (d === way ? 0.5 * Math.abs(s - ask) : 0.4)) + 0.3 * Math.abs(s - n.s) + 3 * turn, run = d === way ? Math.min(RUN, n.run + 1) : 0;
+        push({ p, s, d, run, g, f: g + (RUN - run) * D, k: n.k + 1, turns: n.turns + turn, from: n, lean });
       }
     }
     return null;
