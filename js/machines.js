@@ -45,11 +45,11 @@ const excavator = () => ({
 export const LDR = { arm: 2.75, bucketW: 2.75, prof: [[-0.6, 0], [-0.64, -0.5], [-0.5, -0.9], [-0.12, -1.05], [0.66, -1.05]], at: [0.56, 0.75] };
 const strike = (x, h, l) => lerp(0.02, -h + 0.12, clamp((x + l / 2) / l));
 const loader = () => ({
-  name: 'Wheel loader', id: 'loader', mass: 15200, vmax: 8.5, torque: 2.6e4, wheelGain: 9e3, brake: 2.4e4, power: 145e3, steerMax: 0.66, steerRate: 0.75, wheelbase: 3,
+  name: 'Wheel loader', id: 'loader', mass: 15200, vmax: 8.5, torque: 2.6e4, wheelGain: 9e3, brake: 2.4e4, power: 145e3, steerMax: 0.66, steerRate: 0.75, wheelbase: 3, guard: 'arm', axles: [[0, 2, 0.17]], // rear axle pivots under the frame
   links: [
     { id: 'chassis', mass: 9000, com: [-1.55, 1.15, 0], box: [2.9, 1.6, 2.2] },
     { id: 'artic', parent: 'chassis', at: [0, 0.85, 0], axis: 'y', min: -1, max: 1, mass: 3300, com: [1.2, 0.1, 0], box: [1.8, 1, 2.2] },
-    { id: 'arm', parent: 'artic', at: [0.3, 1.1, 0], axis: 'z', min: -0.67, max: 0.82, q0: -0.5, rate: 0.42, rateDn: 0.5, input: 'lift', tmax: 3.6e5, mass: 1300, com: [1.4, 0, 0], box: [2.8, 0.5, 1.4] },
+    { id: 'arm', parent: 'artic', at: [0.3, 1.1, 0], axis: 'z', min: -0.67, max: 0.7, q0: -0.5, rate: 0.42, rateDn: 0.5, input: 'lift', tmax: 3.6e5, tdn: 4.5e4, mass: 1300, com: [1.4, 0, 0], box: [2.8, 0.5, 1.4] },
     { id: 'bucket', parent: 'arm', at: [2.75, 0, 0], axis: 'z', comp: 0.94, min: -1.12, max: 0.74, q0: 0.35, rate: 0.95, input: 'curl', tmax: 1.9e5, mass: 1300, com: [0.4, 0.1, 0], box: [1.2, 1, 2.7] },
   ],
   units: [-1, 1].flatMap(s => [{ drive: 1, p: [-1.5, 0.78, s * 1.0], r: 0.78, width: 0.56, sag: 0.05, I: 420, mark: 0.34 }, { link: 'artic', drive: 1, p: [1.45, -0.07, s * 1.0], r: 0.78, width: 0.56, sag: 0.05, I: 420, mark: 0.34 }]),
@@ -63,7 +63,7 @@ const loader = () => ({
     ...[-1, 1].flatMap(s => [['chassis', -1.5, 0.78, s, 0.7, 'wheel'], ['artic', 1.45, -0.07, s, 0.7, 'wheel']]), ['artic', 0.6, 0.6, 0, 0.45], ['arm', 1.2, 0, 0.55, 0.2], ['arm', 1.2, 0, -0.55, 0.2],
     ...shellBalls('bucket', LDR.prof, 2.75, LDR.at, false, 0.13), ...shellBalls('bucket', [[-0.3, -1.05], [0.25, -1.05]], 2.75, LDR.at, false, 0.13),
   ],
-  tools: [{ type: Scoop, link: 'bucket', width: 2.7, lip: [0.72, -1.05], tip: [1, 0], inn: [0, 1], dx: 0.22, slice: 0.9, maxF: 1.7e5, profile: LDR.prof.slice(2), frame: T(LDR.at[0], LDR.at[1], 0),
+  tools: [{ type: Scoop, shovel: true, link: 'bucket', width: 2.7, lip: [0.72, -1.05], tip: [1, 0], inn: [0, 1], dx: 0.22, slice: 0.9, maxF: 1.7e5, profile: LDR.prof.slice(2), frame: T(LDR.at[0], LDR.at[1], 0),
     container: new Container({ nx: 10, nz: 18, dx: 0.13, dz: 0.15, floor: floorFromProfile(LDR.prof), rim: (s, x) => s === 0 ? 0.26 : s === 1 ? -9 : strike(x, 1.05, 1.3) + 0.06, strike: x => strike(x, 1.05, 1.3), comY: -0.7, heap: 1.38 }) }],
 });
 
@@ -71,7 +71,7 @@ const loader = () => ({
 export const ADT = { bedL: 4.4, bedW: 2.4, at: [1.35, 1.32], hinge: [-2.55, 1.35] };
 const bedFloor = x => x < -1.15 ? lerp(-0.42, -1.12, (x + 2.2) / 1.05) : x > 1.75 ? lerp(-1.12, -0.5, (x - 1.75) / 0.45) : -1.12;
 const truck = () => ({
-  name: 'Dump truck', id: 'truck', mass: 17500, vmax: 11, torque: 2.1e4, wheelGain: 9e3, brake: 2.4e4, power: 210e3, steerMax: 0.72, steerRate: 0.7, wheelbase: 4,
+  name: 'Dump truck', id: 'truck', mass: 17500, vmax: 11, torque: 2.1e4, wheelGain: 9e3, brake: 2.4e4, power: 210e3, steerMax: 0.72, steerRate: 0.7, wheelbase: 4, axles: [[0, 3, 0.16], [1, 2, 0.17], [4, 5, 0.17]], // front axle pivots, rear pairs ride on walking beams
   links: [
     { id: 'chassis', mass: 6400, com: [-1.4, 0.9, 0], box: [4.4, 0.8, 2.2] },
     { id: 'artic', parent: 'chassis', at: [1.3, 0.95, 0], axis: 'y', min: -1, max: 1, mass: 8200, com: [1.75, 0.45, 0], box: [2.8, 1.7, 2.3] },
@@ -118,7 +118,7 @@ const dozer = () => ({
 // ---- Farm tractor with front loader and three-furrow plough, 7.5 t
 export const TRC = { arm: 2.75, bucketW: 2.15, prof: [[-0.42, 0], [-0.45, -0.35], [-0.34, -0.64], [-0.06, -0.74], [0.48, -0.74]], at: [0.42, 0.5] };
 const tractor = () => ({
-  name: 'Tractor', id: 'tractor', mass: 7600, vmax: 9.5, torque: 1.35e4, wheelGain: 5e3, brake: 1.5e4, power: 118e3, steerMax: 0.72, steerRate: 1.1, wheelbase: 2.7,
+  name: 'Tractor', id: 'tractor', mass: 7600, vmax: 9.5, torque: 1.35e4, wheelGain: 5e3, brake: 1.5e4, power: 118e3, steerMax: 0.72, steerRate: 1.1, wheelbase: 2.7, axles: [[1, 3, 0.15]], // front axle pivots
   links: [
     { id: 'chassis', mass: 5600, com: [-0.15, 1.0, 0], box: [3.4, 1.3, 1.6] },
     { id: 'arm', parent: 'chassis', at: [0.2, 1.7, 0], axis: 'z', min: -0.62, max: 0.7, q0: -0.35, rate: 0.5, input: 'lift', tmax: 1.1e5, mass: 420, com: [1.3, 0, 0], box: [2.6, 0.3, 1.2] },
@@ -137,7 +137,7 @@ const tractor = () => ({
     ...[-1, 1].flatMap(s => [['chassis', -1.2, 0.9, s * 0.93, 0.82, 'wheel'], ['chassis', 1.5, 0.66, s * 0.9, 0.58, 'wheel']]), ['chassis', -1.1, 1.1, 0, 0.45], ['chassis', 0.2, 1.2, 0, 0.4], ['chassis', 1.2, 1.2, 0, 0.4], ['chassis', 1.8, 1.0, 0, 0.35], ['chassis', -0.8, 2.2, 0, 0.6],
     ...shellBalls('bucket', TRC.prof, 2.1, TRC.at, false, 0.11), ['plough', -0.6, -0.1, 0, 0.2, 'tool'], ['plough', -1.8, -0.1, 0.3, 0.2, 'tool'],
   ],
-  tools: [{ type: Scoop, link: 'bucket', width: 2.1, lip: [0.54, -0.74], tip: [1, 0], inn: [0, 1], dx: 0.18, slice: 0.6, maxF: 6e4, profile: TRC.prof.slice(2), frame: T(TRC.at[0], TRC.at[1], 0),
+  tools: [{ type: Scoop, shovel: true, link: 'bucket', width: 2.1, lip: [0.54, -0.74], tip: [1, 0], inn: [0, 1], dx: 0.18, slice: 0.6, maxF: 6e4, profile: TRC.prof.slice(2), frame: T(TRC.at[0], TRC.at[1], 0),
     container: new Container({ nx: 8, nz: 14, dx: 0.12, dz: 0.15, floor: floorFromProfile(TRC.prof), rim: (s, x) => s === 0 ? 0.18 : s === 1 ? -9 : strike(x, 0.74, 0.96) + 0.05, strike: x => strike(x, 0.74, 0.96), comY: -0.5, heap: 1.38 }) },
   { type: Plough, link: 'plough', shares: [[-0.55, -0.74, -0.5], [-1.25, -0.74, 0], [-1.95, -0.74, 0.5]] }],
 });

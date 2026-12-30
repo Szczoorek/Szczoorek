@@ -96,7 +96,7 @@ function wheelSet(M, links, units, o) {
     links[u.link || 'chassis'].add(G); return { G, W };
   });
 }
-const spin = (ws, m) => ws.forEach((w, i) => { const u = m.units[i]; w.W.rotation.z = -u.rot; w.G.rotation.y = -u.steer; });
+const spin = (ws, m) => ws.forEach((w, i) => { const u = m.units[i]; w.W.rotation.z = -u.rot; w.G.rotation.y = -u.steer; w.G.position.y = u.p[1] + (u.off || 0); });
 
 // ------------------------------------------------------------------ excavator
 function excavator(scene, L, M) {

@@ -35,7 +35,7 @@ export class Body {
 }
 
 export class World {
-  constructor(soil, water, grains) { this.soil = soil; this.water = water; this.grains = grains; this.bodies = []; this.con = []; this.pool = []; this.hits = 0; this.cand = []; }
+  constructor(soil, water, grains) { this.soil = soil; this.water = water; this.grains = grains; this.bodies = []; this.con = []; this.pool = []; this.hits = 0; this.hitTop = 0; this.hitKind = null; this.cand = []; }
   add(b) { this.bodies.push(b); return b; }
   // n points from b to a. sa / sb: the machine shapes involved, whose links may be moving.
   contact(a, b, p, nrm, depth, mu, sa = null, sb = null) {
@@ -72,6 +72,7 @@ export class World {
       b.update();
     }
   }
+  hit(v, b) { this.hits += v; if (!(v <= this.hitTop)) { this.hitTop = v; this.hitKind = b.machine ? null : b.kind; } } // loudest blow since the last frame, for the sound
   checkWake(b) { const i = this.soil.idx(b.pos.x, b.pos.z); if (i >= 0 && (Math.abs(this.soil.heightAt(b.pos.x, b.pos.z) - b.restH) > 0.03 || (this.water.W[i] > 0.12 && b.wetness === 0 && !b.drowned))) { b.sleep = 0; } }
 
   fluid(b, dt) {                               // Archimedes per sphere, quadratic drag to the local current
@@ -107,7 +108,7 @@ export class World {
       // Heavy, fast impacts dent loose soil.
       if (vn < -1.2 && soil.L[i] > 0.02) { const a = Math.min(soil.L[i] * 0.3, -vn * 0.004 * Math.min(4, b.mass / 300)); soil.compact(i, a); soil.touch(i); }
       if (vn < -1.5 && soil.M[i] < 0.35 && Math.random() < 0.3) this.grains.dust(s.w.x, g, s.w.z, 0.8, soil.E[i], soil.K[i]);
-      if (vn < -1) this.hits += -vn * Math.min(1, b.mass / 800);
+      if (vn < -1) this.hit(-vn * Math.min(1, b.mass / 800), b);
       v1.copy(s.w).addScaledVector(n, -s.r); this.contact(b, null, v1, n, Math.min(d, 0.25), b.mu);
     }
   }
@@ -172,7 +173,7 @@ export class World {
       const K = d => 1 / Math.max(1e-9, c.a.invEff(c.p, d) + (c.b ? c.b.invEff(c.p, d) : 0));
       c.kn = K(c.n); c.kt = K(c.t); c.ku = K(c.u);
       this.rel(c); const vn = this.r.dot(c.n); c.vn = vn; c.bias = vn < -1.2 ? -vn * 0.12 : 0;
-      if (c.b && vn < -0.5) this.hits += -vn * Math.min(1, 1 / (c.a.im + c.b.im) / 1500) * 0.7;
+      if (c.b && vn < -0.5) this.hit(-vn * Math.min(1, 1 / (c.a.im + c.b.im) / 1500) * 0.7, c.a.im > c.b.im ? c.a : c.b);
       c.fix = Math.min(1.6, 0.2 / dt * Math.max(0, c.depth - 0.006));
     }
     for (let it = 0; it < 10; it++) for (const c of con) {

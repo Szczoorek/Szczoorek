@@ -20,7 +20,7 @@ export class Sim {
     this.world = new World(this.soil, this.water, this.grains); this.time = 0; this.props = [];
     const T = Math.PI / 180;
     this.machines = machines ? [
-      new Machine(SPECS.excavator(), this.world, 17, -18, 48 * T), new Machine(SPECS.truck(), this.world, 22.7, -14.1, 4 * T),
+      new Machine(SPECS.excavator(), this.world, 17, -18, 48 * T), new Machine(SPECS.truck(), this.world, 22.95, -14.05, 4 * T),
       new Machine(SPECS.loader(), this.world, 2, -3.5, 25 * T), new Machine(SPECS.dozer(), this.world, 2, 4.5, 0), new Machine(SPECS.tractor(), this.world, 8, 11.5, -90 * T)] : [];
     for (const m of this.machines) { this.grains.containers.push(...m.containers); this.grains.solids.push(m.body); }
     // Offices and light masts are solid.

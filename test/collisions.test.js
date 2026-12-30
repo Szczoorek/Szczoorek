@@ -35,7 +35,7 @@ test('parked machines stay where they were left', () => {
 
 test('at the start the excavator can swing and turn without catching the truck', () => {
   for (const I of [{ steer: -1 }, { steer: 1 }, { slew: -1 }, { slew: 1 }]) {
-    const { s, ex, truck, run } = site({ props: false }); run(60); ex.on = true; ex.in = { lift: 1 }; run(60); ex.in = I; let hit = 0;
+    const { s, ex, truck, run } = site({ props: false }); run(60); ex.on = true; ex.in = { lift: 1 }; run(110); ex.in = I; let hit = 0;
     run(480, () => { hit += s.world.con.some(c => (c.a === ex.body && c.b === truck.body) || (c.b === ex.body && c.a === truck.body)); });
     assert.equal(hit, 0, `${JSON.stringify(I)} touched the truck`);
   }

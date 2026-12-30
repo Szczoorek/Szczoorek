@@ -14,7 +14,7 @@ export class Grains {
     const f = k => new Float32Array(MAX * k);
     this.kind = new Uint8Array(MAX); this.p = f(3); this.v = f(3); this.vol = f(1); this.mix = f(4); this.age = f(1); this.seed = f(1); this.size = f(1);
     this.puffs = Array.from({ length: PUFFS }, () => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, gs: 0, r: 0, g: 0, b: 0, a: 0 })); this.pn = 0;
-    this.flying = 0; this.landed = 0; this.splash = 0;
+    this.flying = 0; this.landed = 0; this.splash = 0; this.tray = 0; this.trayFill = 0;
   }
   spawn(kind, x, y, z, vx, vy, vz, vol, e = 0, k = 0, g = 0, m = 0) {
     if (this.count >= MAX) {                  // out of slots: hand the mass over directly
@@ -69,7 +69,7 @@ export class Grains {
   }
 
   step(dt) {
-    const { soil, water, p, v, kind, vol, mix, age } = this; this.landed *= 0.9; this.splash *= 0.93;
+    const { soil, water, p, v, kind, vol, mix, age } = this; this.landed *= 0.9; this.tray *= 0.9; this.splash *= 0.93;
     for (let i = this.count - 1; i >= 0; i--) {
       const a = i * 3, b = i * 4, wet = kind[i] === WATER;
       const sp = Math.hypot(v[a], v[a + 1], v[a + 2]), drag = 1 - Math.min(0.5, dt * sp * (wet ? 0.05 : 0.012));
@@ -87,7 +87,7 @@ export class Grains {
         const s = c.surface(_l.x, _l.z); if (_l.y > s + 0.02 || _l.y < s - 0.6) continue;
         _n.set(0, 1, 0).transformDirection(c.mat);
         if (_n.y < 0.15 || (v[a] - c.vel.x) * _n.x + (v[a + 1] - c.vel.y) * _n.y + (v[a + 2] - c.vel.z) * _n.z > 0.1) continue;
-        if (wet) c.water += vol[i]; else c.add(_l.x, _l.z, vol[i], mix[b], mix[b + 1], mix[b + 2], mix[b + 3]);
+        if (wet) c.water += vol[i]; else { this.tray += vol[i]; this.trayFill = c.vol / c.capacity * 2; c.add(_l.x, _l.z, vol[i], mix[b], mix[b + 1], mix[b + 2], mix[b + 3]); }
         gone = true; break;
       }
       if (!gone) {

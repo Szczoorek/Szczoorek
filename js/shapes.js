@@ -16,6 +16,15 @@ export class Shape {
   }
   place(m) { this.mat.multiplyMatrices(m, this.lm); this.c.setFromMatrixPosition(this.mat); this.fresh = false; }
   points() { if (!this.fresh) { this.fresh = true; const p = this.pts.p; for (let i = 0; i < p.length; i++) this.w[i].copy(p[i]).applyMatrix4(this.mat); } return this.w; }
+  // Distance along unit direction d before a sphere at p, radius r, touches (cylinders count as their box).
+  ray(p, r, d) {
+    const e = this.mat.elements, h = this.h, x = p.x - e[12], y = p.y - e[13], z = p.z - e[14]; let lo = -1e9, hi = 1e9;
+    for (let k = 0; k < 3; k++) {
+      const j = k * 4, o = x * e[j] + y * e[j + 1] + z * e[j + 2], v = d.x * e[j] + d.y * e[j + 1] + d.z * e[j + 2], H = h[k] + r;
+      if (Math.abs(v) < 1e-6) { if (Math.abs(o) > H) return 1e9; continue; } const a = (-H - o) / v, b = (H - o) / v; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
+    }
+    return hi < Math.max(0, lo) ? 1e9 : Math.max(0, lo);
+  }
   // Sphere at p, radius r. Returns penetration depth (<= 0: none) and writes the outward world normal.
   hit(p, r, n) {
     const e = this.mat.elements, h = this.h, dx = p.x - e[12], dy = p.y - e[13], dz = p.z - e[14];

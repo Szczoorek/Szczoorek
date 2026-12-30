@@ -28,11 +28,11 @@ const HELP = {
 const TIPS = {
   excavator: ['To dig: open the bucket (L), lower the boom (K), pull the stick in (P), then curl (J) and lift (I).', 'To dig: open the bucket and lower the boom with the right stick, press Stick in, then curl and lift.'],
   truck: ['Park next to a digger to be loaded. Tip the body with I once you reach the drop zone.', 'Park next to a digger to be loaded. Tip the body with the right stick at the drop zone.'],
-  loader: ['Lower the arms (K), drive into the pile, then tilt back (J) and lift (I).', 'Lower the arms, drive into the pile, then tilt back and lift with the right stick.'],
+  loader: ['Lower the arms (K), drive into the pile, then tilt back (J) and lift (I). To load the truck, hold I to full height and come at its side.', 'Lower the arms, drive into the pile, then tilt back and lift with the right stick. To load the truck, lift fully and come at its side.'],
   dozer: ['Lower the blade (K) and push. G holds the blade at its current height for a level cut.', 'Lower the blade with the right stick and push. Hold height keeps the cut level.'],
   tractor: ['Drop the plough with O on open field, then drive straight.', 'Press Plough down on open field, then drive straight.'],
 };
-const COMMON = [['Shift', 'Travel fast'], ['1 to 5', 'Switch machine'], ['Drag, wheel', 'Look, zoom'], ['C', 'Change view'], ['R', 'Set machine upright'], ['B', 'Bucket keeps its angle'], ['H', 'Horn'], ['T', 'Time of day'], ['N', 'Rain'], ['M', 'Sound'], ['F1', 'This list']];
+const COMMON = [['Shift', 'Travel fast'], ['1 to 5', 'Switch machine'], ['Drag, wheel', 'Look, zoom'], ['C', 'Change view'], ['R', 'Set machine upright'], ['B', 'Driving aids on or off'], ['H', 'Horn'], ['T', 'Time of day'], ['N', 'Rain'], ['M', 'Sound'], ['F1', 'This list']];
 const TIMES = [['morning', 'Morning'], ['noon', 'Noon'], ['sunset', 'Sunset'], ['overcast', 'Overcast'], ['night', 'Night']], CAMS = ['Chase', 'Cab', 'Implement', 'Site'];
 const kbds = s => s.split(' ').map(k => /^[A-Z0-9]\d?$|^Shift$/.test(k) ? `<kbd>${k}</kbd>` : k).join(' ');
 
@@ -46,7 +46,7 @@ async function boot() {
 }
 
 function game({ sim, R, models, props, M }) {
-  const sound = new Sound(), jobs = makeJobs(sim), keys = new Set(), touch = {}, cam = { mode: 0, yaw: 0.6, pitch: 0.3, dist: 13, focus: new Vector3(), head: 0, look: 0, tilt: 0 };
+  const heard = new Vector3(), ear = new Vector3(), sound = new Sound(), jobs = makeJobs(sim), keys = new Set(), touch = {}, cam = { mode: 0, yaw: 0.6, pitch: 0.3, dist: 13, focus: new Vector3(), head: 0, look: 0, tilt: 0 };
   let cur = 0, playing = false, acc = 0, last = performance.now(), time = 0, timeI = 0, openJob = 1, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][quality]), slow = 0, jobT = 0, hudT = 0, noteT = 0, horn = false, flow = 0;
   const m = () => sim.machines[cur], v = () => models[cur];
   // Exhaust thickens with engine load.
@@ -68,9 +68,10 @@ function game({ sim, R, models, props, M }) {
 
   const drawJobs = () => { $('jobList').innerHTML = jobs.map((j, i) => `<li class="${j.done ? 'done' : ''}"><button id="job${i}" aria-expanded="${openJob === i}"><span>${j.t}</span><small>${j.done ? 'done' : Math.floor(j.p) + ' / ' + j.goal}</small><i class="bar"><b style="width:${clamp(j.p / j.goal) * 100}%"></b></i></button>${openJob === i ? `<p>${j.how} <b>${j.who}.</b> Counts ${j.unit}.</p>` : ''}</li>`).join(''); };
   $('jobList').onclick = e => { const b = e.target.closest('button'); if (b) { const i = +b.id.slice(3); openJob = openJob === i ? -1 : i; drawJobs(); } }; const foldJobs = h => { $('jobList').hidden = h; $('jobsToggle').setAttribute('aria-expanded', !h); }; $('jobsToggle').onclick = e => { foldJobs(!$('jobList').hidden); e.target.blur(); }; foldJobs(coarse || params.has('touch') || innerWidth <= 900 || innerHeight <= 560);
+  const WARN = { front: 'Machine ahead. Raise the bucket over it', back: 'Machine behind. Lift the bucket clear before backing', above: 'Bucket is under another machine. Back off first' }; let warnT = 0;
   const checkJobs = () => { for (const j of jobs) { if (j.done) continue; j.p = j.v(); if (j.p >= j.goal) { j.done = true; note(`Job done: ${j.t}`, 6); } } drawJobs(); };
 
-  addEventListener('keydown', e => { if (!playing || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'F1') { e.preventDefault(); help(); return; } if ($('help').open) return; if (e.repeat) return; keys.add(e.code); const d = /^Digit([1-5])$/.exec(e.code); if (d) select(+d[1] - 1); const f = { KeyC: () => setCam(cam.mode + 1), KeyT: () => setTime(timeI + 1), KeyN: rain, KeyM: mute, KeyR: () => m().reset(), KeyG: grade, KeyH: () => { horn = true; }, KeyB: () => { m().assist = !m().assist; note(m().assist ? 'Bucket keeps its angle' : 'Bucket follows the arm'); } }[e.code]; if (f) f(); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); });
+  addEventListener('keydown', e => { if (!playing || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'F1') { e.preventDefault(); help(); return; } if ($('help').open) return; if (e.repeat) return; keys.add(e.code); const d = /^Digit([1-5])$/.exec(e.code); if (d) select(+d[1] - 1); const f = { KeyC: () => setCam(cam.mode + 1), KeyT: () => setTime(timeI + 1), KeyN: rain, KeyM: mute, KeyR: () => m().reset(), KeyG: grade, KeyH: () => { horn = true; }, KeyB: () => { m().assist = !m().assist; note(m().assist ? 'Driving aids on: bucket keeps its angle' : 'Driving aids off: bucket follows the arm'); } }[e.code]; if (f) f(); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); });
   addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyH') horn = false; }); addEventListener('blur', () => { keys.clear(); horn = false; });
   // Mouse / finger look.
   const ptr = new Map(); let pinch = 0; const c = $('view'); c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); }); for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, e => { ptr.delete(e.pointerId); pinch = 0; });
@@ -103,7 +104,7 @@ function game({ sim, R, models, props, M }) {
     if (!paused) { acc += dt; input(); let n = 0; const cap = 3; while (acc >= DT && n < cap) { for (const k of models) k.snapshot(); sim.step(); acc -= DT; n++; } if (acc > DT) acc = DT * 0.99; }
     for (const k of models) k.inside = playing && cam.mode === 1 && k === v(); for (const k of models) k.update(clamp(acc / DT), dt, R.dark); props(); if (playing) camera(dt); else { cam.focus.set(13, 1.6, -14.5); const a = time * 0.05 + 2.2; R.camera.up.set(0, 1, 0); R.camera.fov = 44; R.camera.updateProjectionMatrix(); R.camera.position.set(13 + Math.cos(a) * 15, 5.2, -13 + Math.sin(a) * 14); R.camera.lookAt(cam.focus.x, cam.focus.y, cam.focus.z); }
     R.render(cam.focus, time, v());
-    if (playing) { hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); flow += (flowNear() - flow) * 0.4; } jobT -= dt; if (jobT <= 0) { jobT = 0.75; checkJobs(); } sound.update(m(), sim, R.camera.position.distanceTo(m().body.pos), flow, horn, dt); if (noteT > 0 && (noteT -= dt) <= 0) $('note').hidden = true; }
+    if (playing) { hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); flow += (flowNear() - flow) * 0.4; } if (m().warn && time > warnT) { warnT = time + 6; note(WARN[m().warn], 3); } jobT -= dt; if (jobT <= 0) { jobT = 0.75; checkJobs(); } sound.update(m(), sim, { dist: R.camera.position.distanceTo(m().body.pos), pan: heard.subVectors(m().body.pos, R.camera.position).normalize().dot(ear.set(1, 0, 0).applyQuaternion(R.camera.quaternion)), cab: cam.mode === 1, night: R.dark }, flow, horn, dt); if (noteT > 0 && (noteT -= dt) <= 0) $('note').hidden = true; }
     // Trade resolution for frame rate when the GPU cannot keep up.
     slow = slow * 0.96 + raw * 0.04; if (!api.fixed && time > 5 && now - (frame.t || 0) > 1600 && raw < 0.5) { frame.t = now; if (slow > 0.026 && pr > 0.6) { pr *= 0.85; fit(); } }
     if (!api.manual) requestAnimationFrame(frame);
