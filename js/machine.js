@@ -43,8 +43,21 @@ export class Machine {
   }
   get speed() { return this.body.vel.dot(fwd.set(1, 0, 0).applyQuaternion(this.body.quat)); }
 
+  // Tip guard on the digger. With the arm free of the ground and one track nearly off it, it must not reach further out
+  // over the other one. Returns how much of a movement that shifts the load sideways by dz is still allowed.
+  tipGuard() {
+    let l = 0, r = 0; for (const u of this.units) if (u.track) r += u.N; else l += u.N; const sum = l + r, G = this.guard || (this.guard = { side: 0, light: 0.5 });
+    const free = sum > this.body.mass * 8.3, k = free ? Math.min(l, r) / sum : 0.5; G.light += (k - G.light) * 0.15; G.side = r > l ? 1 : -1;
+    return dz => dz * G.side <= 0 ? 1 : clamp((G.light - 0.06) / 0.12);
+  }
+  // Inertia of the house, arm and load about the swing axis. The swing motor has only so much torque, so a full bucket
+  // far out starts and stops slowly, and the tracks can hold against it.
+  swingI() {
+    let I = 0; const add = (m, l, p, b) => { t1.copy(p).applyMatrix4(l.local); I += m * (t1.x * t1.x + t1.z * t1.z + (b[0] * b[0] + b[2] * b[2]) / 12); };
+    for (const l of this.links) if (l.mass && l.parent !== -1) add(l.mass, l, l.comV, l.box); for (const k of this.containers) add(k.mass(), k.link, t2.set(0, k.comY ?? -0.3, 0).applyMatrix4(k.frame), [1, 0.7, 1.2]); return I;
+  }
   joints(dt) {
-    let work = 0, W = 0, stall = 0;
+    let work = 0, W = 0, stall = 0; const sw = this.by.slew, tip = sw && this.on && this.assist ? this.tipGuard() : null; if (tip) this.warn = null;
     for (const l of this.links) {
       if (!l.axis || !l.input) continue;
       let u = this.on ? clamp((this.in[l.input] || 0) * (l.sign || 1), -1, 1) : 0;
@@ -53,6 +66,7 @@ export class Machine {
       } else if (l.grade) l.py = undefined;
       // Bucket levelling: a loaded bucket stops curling once its opening is level, so it does not spill backwards.
       if (l.hold && this.assist && u * (l.sign || 1) > 0) { const k = this.containers[0], t = k.mat.elements[1]; if (k.vol > 0.05 && t > 0.02 && k.mat.elements[5] > 0) u *= clamp(1 - (t - 0.02) * 9) ; if (Math.abs(u) < 0.06) u = 0; }
+      if (tip && u && (l === sw || l.id === 'stick' && u > 0 && Math.abs(Math.sin(sw.q)) > 0.35)) { const k = tip(l === sw ? -Math.cos(sw.q) * u : -Math.sin(sw.q)); if (k < 0.3) this.warn = 'tip'; u *= k; }
       if (this.aid && this.aid.low && l.id === this.spec.guard && l.q > -0.45) u = -0.8;
       if (this.room && l.id === this.spec.guard && (u > 0 ? this.room.u : this.room.d) < 0.08) { this.warn = u > 0 ? 'above' : this.warn; u = 0; }
       let want = u * (u > 0 ? l.rate : l.rateDn || l.rate) * (l.grade && this.grade !== null ? 1 : this.share);
@@ -60,7 +74,7 @@ export class Machine {
       if (u && l.tmax && Ld * u < 0) stall = Math.max(stall, clamp((Math.abs(r) - 0.8) * 3));
       if (want * r < 0) want *= clamp(1.25 - Math.abs(r));
       if (Math.abs(r) > 1.05) want += sgn(r) * Math.min(0.5, (Math.abs(r) - 1.05) * 0.8);
-      const k = l.brake && Math.abs(want) < Math.abs(l.qd) ? l.brake : l.accel || 5; l.qd += clamp(want - l.qd, -l.rate * k * dt, l.rate * k * dt);
+      const k = l.brake && Math.abs(want) < Math.abs(l.qd) ? l.brake : l.accel || 5, most = Math.min(l.rate * k, l === sw ? (k === l.brake ? l.motor[1] : l.motor[0]) / this.swingI() : 1e9) * dt; l.qd += clamp(want - l.qd, -most, most);
       const o = l.q; l.q = clamp(l.q + l.qd * dt, l.min, l.max); if (l.q === l.min || l.q === l.max) { if (o !== l.q && Math.abs(l.qd) > l.rate * 0.6) this.clank = Math.abs(l.qd / l.rate); l.qd = 0; }
       if (l.hold && this.assist && Math.abs(u) < 0.05) { // keep the bucket at its angle to the horizon
         let t = 0; for (let k = this.link(l.parent); k && k.axis === 'z'; k = k.parent === -1 ? null : this.link(k.parent)) t += k.q - (k.po ?? k.q);

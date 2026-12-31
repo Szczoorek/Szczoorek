@@ -7,7 +7,7 @@ import { Grains, SOIL, WATER } from './grains.js';
 import { World, Body } from './rigid.js';
 import { Machine } from './machine.js';
 import { SPECS } from './machines.js';
-import { POND, BASIN, CABINS, MASTS, height } from './worldgen.js';
+import { POND, BASIN, NOTCH, CABINS, MASTS, height } from './worldgen.js';
 import { Shape, BOX, CYL } from './shapes.js';
 import { rng } from './noise.js';
 
@@ -46,7 +46,7 @@ export class Sim {
     for (let i = 0; i < 6; i++) barrel(-2.6 + (i % 3) * 0.66, -7.9 + (i / 3 | 0) * 0.7, i % 3);
     barrel(-15.6, -27, 1, 105); barrel(-15.7, -31.4, 0, 105);     // two part-filled drums afloat by the east bank
     const cone = (x, z) => { const sp = [{ p: new Vector3(0, 0.42, 0), r: 0.05 }]; for (let k = 0; k < 4; k++) sp.push({ p: new Vector3(k & 1 ? 0.15 : -0.15, -0.08, k & 2 ? 0.15 : -0.15), r: 0.05 }); put(x, z, { mass: 7, spheres: sp, inertia: { x: 0.3, y: 0.12, z: 0.3 }, mu: 0.8, kind: 'cone', look: [], lift: 0.16 }); };
-    for (const [x, z] of [[35, -2], [45, -2], [45, 8], [35, 8], [-12, 28], [4, 28], [4, 40], [-12, 40], [13.2, -14.5], [13.6, -21]]) cone(x, z);
+    for (const [x, z] of [[35, -2], [45, -2], [45, 8], [35, 8], [-12, 28], [4, 28], [4, 40], [-12, 40], [13.2, -14.5], [13.6, -21], [NOTCH.x - 2.2, NOTCH.z], [NOTCH.x + 2.2, NOTCH.z]]) cone(x, z);
     const crate = (x, y, z) => { const h = 0.42, sp = []; for (let k = 0; k < 8; k++) sp.push({ p: new Vector3((k & 1 ? 1 : -1) * (h - 0.08), (k & 2 ? 1 : -1) * (h - 0.08), (k & 4 ? 1 : -1) * (h - 0.08)), r: 0.08, foot: 0.17, dry: true }, { p: new Vector3((k & 1 ? 1 : -1) * h / 2, (k & 2 ? 1 : -1) * h / 2, (k & 4 ? 1 : -1) * h / 2), r: h / 2, col: h * h, ground: false }); const m = 120; const b = put(x, z, { mass: m, spheres: sp, shapes: [new Shape(BOX, new Matrix4(), [h, h, h])], inertia: { x: 14, y: 14, z: 14 }, mu: 0.7, kind: 'crate', look: [], lift: y }); return b; };
     crate(-6, 0.45, -5); crate(-6.05, 1.31, -5.02); crate(-5, 0.45, -4.9); crate(-5.6, 0.45, -3.9);
   }

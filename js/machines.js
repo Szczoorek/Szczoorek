@@ -18,7 +18,7 @@ const excavator = () => ({
   name: 'Excavator', id: 'excavator', mass: 19500, tracked: true, vmax: 2.6, trackForce: 9.5e4, trackGain: 9e4, trackMass: 1600, power: 118e3,
   links: [
     { id: 'chassis', mass: 7600, com: [0, 0.5, 0], box: [4.2, 0.9, 2.9] },
-    { id: 'slew', parent: 'chassis', at: [0, 1.0, 0], axis: 'y', min: -1e9, max: 1e9, rate: 0.95, accel: 0.85, brake: 1.7, input: 'slew', sign: -1, tmax: 9e4, mass: 8400, com: [-1.3, 0.7, 0], box: [3.6, 1.6, 2.7], power: 0.5 },
+    { id: 'slew', parent: 'chassis', at: [0, 1.0, 0], axis: 'y', min: -1e9, max: 1e9, rate: 0.95, accel: 0.85, brake: 1.7, motor: [8.5e4, 1.1e5], input: 'slew', sign: -1, tmax: 9e4, mass: 8400, com: [-1.5, 0.7, 0], box: [3.6, 1.6, 2.7], power: 0.5 },
     { id: 'boom', parent: 'slew', at: [0.55, 0.75, 0], axis: 'z', min: -0.95, max: 1.08, q0: 0.62, rate: 0.46, input: 'lift', tmax: 6.4e5, tdn: 2.6e5, mass: 1650, com: [2.4, 0.45, 0], box: [5, 0.7, 0.5] },
     { id: 'stick', parent: 'boom', at: [5.1, 0, 0], axis: 'z', min: -2.55, max: -0.5, q0: -2.0, rate: 0.72, input: 'stick', tmax: 3.3e5, mass: 850, com: [1.1, 0.1, 0], box: [2.8, 0.5, 0.4] },
     { id: 'bucket', parent: 'stick', at: [2.65, 0, 0], axis: 'z', min: -2.85, max: 0.35, q0: -1.5, rate: 1.25, input: 'curl', sign: -1, hold: true, tmax: 2.1e5, mass: 820, com: [0.6, 0.35, 0], box: [1.2, 0.9, 1.2] },

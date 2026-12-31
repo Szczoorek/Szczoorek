@@ -4,6 +4,7 @@ import { fbm, smooth, lerp, clamp } from './noise.js';
 
 export const HALF = 51.2;
 export const POND = { x: -27, z: -29, r: 14, level: 2.2 };
+export const NOTCH = { x: -26, z: -13.4 };       // where the pond bank is to be cut, from the bench below it
 export const BASIN = { x: -25, z: 15, r: 11 };
 export const PIT = { x: 27, z: -29 };
 export const FIELD = { x0: 8, x1: 46, z0: 14, z1: 46 };
@@ -55,7 +56,10 @@ export function height(x, z) {
   // Its crest is a level road wide enough to work from, a little lower on the south side.
   const south = smooth(0.62, 0.9, qz / (q + 0.01));
   const bank = lerp(3.0, 2.72, south) * smooth(POND.r + 14.5, POND.r + 4.4, q);
-  y += Math.max(0, bank - y) * smooth(POND.r + 15, POND.r + 13, q);
+  // Where the dam job cuts it, the bank is short: a crest 3 m wide, and below it a level bench to dig from.
+  const cut = smooth(9.5, 6.5, Math.abs(x - NOTCH.x)) * smooth(POND.z, POND.z + 6, z), out = -z + NOTCH.z, b0 = lerp(1.3, 1.1, smooth(-3.5, -10, out));
+  const bench = Math.max(b0, lerp(2.72, b0, smooth(-0.7, -3.8, out))) * smooth(-16, -10, out), full = lerp(bank, out > -0.7 ? Math.min(bank, 2.72) : bench, cut);
+  y += Math.max(0, full - y) * lerp(smooth(POND.r + 15, POND.r + 13, q), smooth(-16.5, -14.5, out), cut);
   y = lerp(y, 0.0 + 0.2 * fbm(x * 0.3, z * 0.3, 2), smooth(POND.r + 0.2, POND.r - 6.5, q));
 
   // Creek: spillway out of the pond, then south along the west side.
@@ -74,10 +78,11 @@ export function height(x, z) {
 // 0..1 weights: how sandy the ground is, and how much surface gravel it has.
 export function geology(x, z) {
   const n = 2 * fbm(x * 0.12, z * 0.12, 3);
-  const sand = Math.max(
+  let sand = Math.max(
     smooth(24, 20, Math.hypot((x - PIT.x) * 0.9, (z - PIT.z) * 1.05) + n),
     0.85 * smooth(POND.r + 3, POND.r - 1, Math.hypot(x - POND.x, z - POND.z) + n),
     0.75 * smooth(BASIN.r + 3, BASIN.r - 1, Math.hypot(x - BASIN.x, z - BASIN.z) + n));
+  sand = Math.max(sand, 0.72 * smooth(4.6, 3.2, Math.abs(x - NOTCH.x) + n * 0.3) * smooth(-19, -17, z) * smooth(-7.6, -9.2, z)); // the bank to be cut is made of sandy fill
   const cx = creekX(clamp(z, -31, 400));
   const gravel = Math.max(0.62 * smooth(20, 13, Math.hypot((x - 6) * 0.8, z + 1) + n * 2), 0.95 * smooth(3.2, 1.4, Math.abs(x - cx) + n * 0.3) * smooth(-34, -28, z),
     0.6 * smooth(2.4, 1.4, Math.abs(z - 3 - 0.02 * x) + n * 0.4) * smooth(14, 18, x) * smooth(60, 48, x));

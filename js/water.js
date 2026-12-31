@@ -139,7 +139,8 @@ export class Water {
         if (sp > 0.42) {
           const loose = soil.L[i] > 0.002, // The creek and the pond's spillway are armoured with coarse gravel.
             crit = loose ? 0.42 + 2.4 * soil.G[i] * soil.G[i] + 0.35 * soil.K[i] : 0.7 + 0.5 * soil.grass[i] + 0.4 * (1 - soil.zs[i]) + 3 * soil.zg[i] * soil.zg[i];
-          const cap = Math.max(0, sp - crit) * 0.2 * Math.min(1, w * 5) * w;
+          // Deep water carries more, and so does thin water running down a steep face: that is how a trickle over a bank cuts back into a gully.
+          const steep = w < 0.2 && sp > crit ? Math.hypot(H[i + 1] - H[i - 1], H[i + N] - H[i - N]) / (2 * DX) : 0, cap = Math.max(0, sp - crit) * 0.2 * Math.min(1, Math.max(w * 5, steep * 1.6)) * w;
           if (sd < cap) {
             let e = Math.min((sp - crit) * (loose ? 0.05 : 0.03) * dt, 0.004, cap - sd);
             if (!loose) e = soil.loosen(i, e);
