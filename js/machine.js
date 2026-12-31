@@ -105,7 +105,7 @@ export class Machine {
   // Steelwork against soil: a bearing force with a limit, and loose soil is shoved aside.
   press(link, q, vel, ar, wall) {
     const { soil } = this.world, i = soil.idx(q.x, q.z); if (i < 0) return; const pen = soil.heightAt(q.x, q.z) - q.y; if (pen <= 0.01) return;
-    soil.drift(i, vel); const cf = clamp(1 - soil.L[i] / pen), cap = lerp(45e3, 380e3, cf) * ar * (1 + pen * 2), vh = Math.hypot(vel.x, vel.z);
+    soil.drift(i, vel, pen, true); const cf = clamp(1 - soil.L[i] / pen), cap = lerp(45e3, 380e3, cf) * ar * (1 + pen * 2), vh = Math.hypot(vel.x, vel.z);
     if (wall) soil.normalAt(q.x, q.z, nr); else nr.set(0, 1, 0);
     const vn = vel.dot(nr); if (vn < -0.35 && pen < 0.08) this.world.hit(q, -vn, 900, 'steel', soil.L[i] > 0.05 ? 'sand' : 'earth', this.body);
     const Fn = clamp(pen * nr.y * 9e5 * ar - vn * 2.2e5 * ar, 0, cap); f.copy(nr).multiplyScalar(Fn); f.x -= vel.x / (vh + 0.1) * Fn * 0.45; f.z -= vel.z / (vh + 0.1) * Fn * 0.45; this.react(link, q, f);
@@ -343,6 +343,11 @@ export class Machine {
         const s = k * 0.3 * R, x = p.x + fwd.x * s, z = p.z + fwd.z * s, y = p.y + fwd.y * s;
         const q = soil.heightAt(x, z) - (y - Math.sqrt(R * R - s * s)); if (q > pen) { pen = q; so = s; }
       }
+      // Sand that slides in on top of a standing wheel or track buries it, it does not lift it. So count what has come
+      // down where it stands; firm ground always carries, and a machine that drives on climbs onto the new sand.
+      const gx = p.x + fwd.x * so, gz = p.z + fwd.z * so, g0 = soil.idx(gx, gz);
+      if (u.gh !== undefined && Math.abs(gx - u.gx) + Math.abs(gz - u.gz) < 0.5) u.cover = ((u.cover || 0) + soil.heightAt(u.gx, u.gz) - u.gh) * Math.exp(-Math.hypot(B.vel.x, B.vel.z) * dt / 0.8); else u.cover = 0;
+      u.cover = g0 < 0 ? 0 : clamp(u.cover, 0, Math.max(0, Math.min(pen, soil.L[g0]))); u.gx = gx; u.gz = gz; u.gh = soil.heightAt(gx, gz); const bury = u.cover / Math.max(0.01, pen); pen -= u.cover;
       u.pen = pen; const drop = Math.sqrt(R * R - so * so);
       u.contact.set(p.x + fwd.x * so, p.y + fwd.y * so - drop + Math.min(pen, 0.3), p.z + fwd.z * so);
       if (!tr) {
@@ -355,8 +360,8 @@ export class Machine {
       u.Fx = 0;
       const i = soil.idx(u.contact.x, u.contact.z);
       if (pen <= 0 || i < 0) { u.air = (u.air || 0) + dt; u.N = 0; u.jx *= 0.9; u.jy *= 0.9; continue; }
-      soil.normalAt(u.contact.x, u.contact.z, nr, 0.3); if (nr.y < 0.6) nr.set(nr.x, 0.8, nr.z).normalize();
-      B.pointVel(u.contact, a); if (u.lk.moving) a.addScaledVector(this.swing(u.lk, u.contact, h1), this.hinge); soil.drift(i, a); const vn = a.dot(nr);
+      soil.normalAt(u.contact.x, u.contact.z, nr, 0.3); if (nr.y < 0.6) nr.set(nr.x, 0.8, nr.z).normalize(); if (bury > 0) nr.lerp(up, bury).normalize();
+      B.pointVel(u.contact, a); if (u.lk.moving) a.addScaledVector(this.swing(u.lk, u.contact, h1), this.hinge); soil.drift(i, a, 0.3, true); const vn = a.dot(nr);
       if (u.air > 0.05 && vn < -0.5) this.world.hit(u.contact, -vn, B.mass / nU, tr ? 'steel' : 'tyre', 'earth', this.body); u.air = 0;
       const m = B.mass / nU, k0 = m * 9.81 / u.sag; // progressive spring so hard landings do not bottom out
       // Ground gives way for good: it soaks up a landing and hardly pushes back when the load comes off.
@@ -374,6 +379,7 @@ export class Machine {
       const rr = Nf * (0.025 + 0.02 * loose + (tr ? 0.25 : 0.9) * this.sink(u, i, Nf, tr, 0) / R + 0.22 * mud) + W * W * 1800 * Math.abs(vl) * u.width; const Fr = -rr * clamp(vl * 4, -1, 1);
       if (tr) this.track[u.track].R += Fx; else u.Fx = Fx;
       f.copy(fwd).multiplyScalar(Fx + Fr).addScaledVector(lat, Fy).addScaledVector(nr, Nf); B.applyForce(f, u.contact);
+      if (Nf > 500) { const n = Math.max(1, Math.round(u.width / DX)), h = Nf / (u.width * 0.5) / 16000; for (let k = 0; k < n; k++) for (let e = -1; e < 2; e++) { const o = ((k + 0.5) / n - 0.5) * u.width, q = soil.idx(u.contact.x + lat.x * o + fwd.x * e * DX, u.contact.z + lat.z * o + fwd.z * e * DX); if (q >= 0) soil.bear(q, h); } }
       u.slip = Math.abs(sx); slipSum += Math.min(2, Math.abs(sx));
       this.rut(u, i, Nf, (Math.max(Math.abs(vd), Math.abs(vl)) + Math.max(0, -vn - 0.3) * 3) * dt, Math.abs(sx) * dt, mud, tr);
       const act = Math.max(Math.abs(vd), Math.abs(vl));

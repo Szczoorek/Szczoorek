@@ -55,7 +55,7 @@ export class Body {
 }
 
 export class World {
-  constructor(soil, water, grains) { this.soil = soil; this.water = water; this.grains = grains; this.bodies = []; this.con = []; this.pool = []; this.hits = []; this.rubs = {}; this.ticks = 0; this.cand = []; }
+  constructor(soil, water, grains) { this.soil = soil; this.water = water; this.grains = grains; this.bodies = []; this.con = []; this.pool = []; this.hits = []; this.rubs = {}; this.rolls = {}; this.ticks = 0; this.cand = []; }
   add(b) { this.bodies.push(b); return b; }
   // n points from b to a. sa / sb: the machine shapes involved, whose links may be moving.
   contact(a, b, p, nrm, depth, mu, sa = null, sb = null, ma = null, mb = null) {
@@ -73,7 +73,7 @@ export class World {
       b.vel.addScaledVector(b.force, dt * b.im); b.vel.y -= G * dt;
       b.ang.add(v1.copy(b.torque).multiplyScalar(dt).applyMatrix3(b.iI));
       b.force.set(0, 0, 0); b.torque.set(0, 0, 0);
-      this.fluid(b, dt); if (!b.machine) { this.ground(b, dt); this.onLoad(b); }
+      this.fluid(b, dt); if (!b.machine) { this.ground(b, dt); this.onLoad(b); this.roll(b, dt); }
     }
     this.pairs();
     this.solve(dt);
@@ -97,6 +97,10 @@ export class World {
   hit(p, v, m, a, b, body) {
     const H = this.hits, e = v * v * m; for (const h of H) if (h.body === body && (h.b === b || h.v > v * 3)) { if (e > h.e) { h.e = e; h.v = v; h.m = m; h.a = a; h.b = b; h.x = p.x; h.y = p.y; h.z = p.z; } return; }
     if (H.length < 24) H.push({ body, v, m, e, a, b, x: p.x, y: p.y, z: p.z });
+  }
+  // Rolling: the noise of the lumps and rims that hit the ground in turn
+  roll(b, dt) {
+    const v = b.vel.length(); if (b.machine || b.type === 'site' || !b.contacts || v < 0.35 || b.ang.length() * b.span < 0.4 * v) return; const E = this.soil.roar.ear, w = b.mass * v ** 3 / Math.max(0.2, b.span) / (E ? 1 + ((E.x - b.pos.x) ** 2 + (E.z - b.pos.z) ** 2) / 300 : 1), r = this.rolls[b.mat] || (this.rolls[b.mat] = { w: 0, v: 0, m: 0, spin: 0, x: 0, y: 0, z: 0 }); if (w > r.w) Object.assign(r, { w, v, m: b.mass, spin: b.ang.length(), x: b.pos.x, y: b.pos.y, z: b.pos.z });
   }
   rub(p, w, v, a, b) { const k = a < b ? a + ' ' + b : b + ' ' + a, r = this.rubs[k] || (this.rubs[k] = { w: 0, v: 0, x: 0, y: 0, z: 0 }); r.w += w; if (w >= r.w * 0.3) { r.v = v; r.x = p.x; r.y = p.y; r.z = p.z; } }
   checkWake(b) { const i = this.soil.idx(b.pos.x, b.pos.z); if (i >= 0 && (Math.abs(this.soil.heightAt(b.pos.x, b.pos.z) - b.restH) > 0.03 || (this.water.W[i] > 0.12 && b.wetness === 0 && !b.drowned))) { b.sleep = 0; } }
@@ -141,8 +145,8 @@ export class World {
         v1.copy(s.w).addScaledVector(n, -s.r); soil.drift(i, this.contact(b, null, v1, n, Math.min(d, 0.25), b.mu).rv);
       } else if (low < g) {
         const B = b.bed || (b.bed = this.bed(b)), sunk = Math.max(0, B.h + B.x * (x - b.pos.x) + B.z * (z - b.pos.z) - low), t = Math.min(s.r, Math.max(0.03, sunk)), A = s.foot || Math.PI * t * (2 * s.r - t) * (s.wide || 1), M = soil.M[i];
-        b.contacts++; b.sand++; b.pointVel(s.w, s.v); soil.drift(i, s.v); const vn = s.v.dot(n), vh = Math.hypot(s.v.x, s.v.z), soft = M > 0.75 ? 1 - (M - 0.75) * 2.8 : 1;
-        v1.copy(s.w); v1.y -= s.r; const c = this.contact(b, null, v1, n, 0, b.mu); soil.drift(i, c.rv); c.max = A * ((2.5e4 * (1 - 0.85 * Math.min(1, vh * 3)) + 3.5e5 * sunk) * soft + (vn < 0 ? RHO * vn * vn : 0)) * dt;
+        b.contacts++; b.sand++; b.pointVel(s.w, s.v); soil.bear(i, b.mass / b.spheres.length / (A * RHO)); soil.drift(i, s.v, 2 * sunk); const vn = s.v.dot(n), vh = Math.hypot(s.v.x, s.v.z), soft = M > 0.75 ? 1 - (M - 0.75) * 2.8 : 1;
+        v1.copy(s.w); v1.y -= s.r; const c = this.contact(b, null, v1, n, 0, b.mu); soil.drift(i, c.rv, 2 * sunk); c.max = A * ((2.5e4 * (1 - 0.85 * Math.min(1, vh * 3)) + 3.5e5 * sunk) * soft + (vn < 0 ? RHO * vn * vn : 0)) * dt;
         // (sliding shears the surface, which then carries less). Soil in front has to be ploughed out of the way.
         if (vh > 0.02) { const w = s.foot ? Math.sqrt(s.foot) : 2 * Math.sqrt(t * (2 * s.r - t)), F = Math.min((6.4e4 * sunk * sunk * w + RHO * w * t * vh * vh) * dt, 0.3 * b.mass * vh / b.spheres.length); fl.set(-s.v.x / vh * F, 0, -s.v.z / vh * F); b.impulse(fl, s.w); }
         if (vn < -1) this.hit(s.w, -vn, b.mass, b.mat, 'sand', b); if (vn < -2.2) { this.kick(i, x, z, -vn, A); }

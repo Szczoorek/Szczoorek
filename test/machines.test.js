@@ -34,3 +34,10 @@ test('a digger rocks when its boom stops', () => {
   const { ex, truck, loader, run, place } = site({ props: false }); place(loader, -30, -40); place(truck, -30, 30); place(ex, -10, 24, 0); run(120); ex.in = { lift: 1 }; run(80); ex.in = { lift: -1 }; run(60); ex.in = {}; let lo = 9, hi = -9;
   run(60, () => { const p = Math.asin(ex.frame.elements[1]) * 57.3; lo = Math.min(lo, p); hi = Math.max(hi, p); }); assert.ok(hi - lo > 0.3 && hi - lo < 4, `rocked ${(hi - lo).toFixed(2)} degrees`); run(120); assert.ok(ex.body.vel.length() < 0.03, 'and settles');
 });
+
+test('a hole dug beside the pond fills with groundwater, and none of it comes from nowhere', () => {
+  const { s, run } = site({ machines: false, props: false }), S = s.soil, W = s.water.W, at = S.idx(-12.2, -31); s.water.inflow = 0;
+  for (let z = -32.6; z < -29.4; z += 0.2) for (let x = -13.8; x < -10.6; x += 0.2) { const i = S.idx(x, z), d = 1.6 - Math.max(Math.abs(x + 12.2), Math.abs(z + 31)); S.cut(i, 2.2 * Math.min(1, d * 1.6)); }
+  const a = s.audit(); assert.ok(W[at] < 0.01); run(1500); const b = s.audit(); let v = 0; for (let z = -32.6; z < -29.4; z += 0.2) for (let x = -13.8; x < -10.6; x += 0.2) v += W[S.idx(x, z)] * 0.04; assert.ok(v > 0.1 && v < 3, `${v.toFixed(2)} m3 seeped in`);
+  assert.ok(Math.abs(b.water - a.water) < 0.3, `water changed by ${(b.water - a.water).toFixed(2)} m3`); assert.ok(Math.abs(b.soil + b.suspended - a.soil - a.suspended) < 0.05);
+});

@@ -30,7 +30,7 @@ export class Soil {
     this.grass = f();
     this.I = f();                              // top of the undisturbed ground
     this.jit = f(); this.hot = new Uint8Array(TN * TN); this.run = new Uint8Array(TN * TN); this.flows = []; // tiles with a slide in them, and for how many more steps
-    this.ux = f(); this.uz = f(); this.ax = f(); this.az = f(); this.lm = f(); // speed of the sliding layer across each cell's far faces
+    this.ux = f(); this.uz = f(); this.ax = f(); this.az = f(); this.lm = f(); this.ph = f(); this.pt = new Int32Array(N * N).fill(-9); // speed of the sliding layer across each cell's far faces
     this.H0 = f(); this.zs = f(); this.zg = f();
     this.act = new Uint8Array(TN * TN);
     this.dirtyH = new Uint8Array(TN * TN).fill(1);
@@ -38,7 +38,7 @@ export class Soil {
     this.matA = new Uint8Array(n * 4); this.matB = new Uint8Array(n * 4);
     this.tmp = { e: 0, k: 0, g: 0, m: 0, v: 0 };
     this.erase = [];                           // cells whose tyre marks must be wiped
-    this.frame = 0; this.slide = 0; this.moistRow = 0;
+    this.frame = 0; this.roar = { p: 0, x: 0, z: 0, wet: 0, ear: null }; this.slide = 0; this.moistRow = 0;
     for (let j = 0, i = 0; j < N; j++) for (let k = 0; k < N; k++, i++) {
       const x = (k + 0.5) * DX - HALF, z = (j + 0.5) * DX - HALF, y = height(x, z), g = geology(x, z);
       this.zs[i] = g.sand; this.zg[i] = g.gravel; this.H0[i] = y; this.H[i] = y;
@@ -156,7 +156,7 @@ export class Soil {
     if (d < 0) { d = -d; s = b; t = a; }
     if (d < 0.3 * dist) return;
     if (this.L[s] > 1e-4 && !(this.fluid && this.L[s] > FILM)) {
-      const F = this.F, stop = this.repose(s) * dist;
+      const F = this.F, stop = this.repose(s) * dist * this.held(s);
       const thr = stop * (1.28 - 0.28 * (F[s] > F[t] ? F[s] : F[t]));
       if (d > thr) {
         let q = (d - stop) * 0.21; if (q > this.L[s]) q = this.L[s];
@@ -180,8 +180,15 @@ export class Soil {
   relax() {
     this.slide = 0; this.sweep(false); this.flow();
   }
+  // What stands on a cell, as metres of extra soil. Friction grows with it, so sand under a track stays put instead of running out from below.
+  bear(i, head) { if (this.pt[i] === this.frame && this.ph[i] > head) return; this.pt[i] = this.frame; this.ph[i] = head; }
+  held(i) { return this.frame - this.pt[i] < 3 ? 1 + this.ph[i] / (this.L[i] + 0.02) : 1; }
   // Speed of the sliding surface in cell i, taken off the velocity v of whatever touches it. Slides carry things along.
-  drift(i, v, k = -1) { if (!this.run[((i / N | 0) >> 4) * TN + ((i % N) >> 4)]) return v; v.x += k * 0.5 * (this.ux[i] + this.ux[i - 1]); v.z += k * 0.5 * (this.uz[i] + this.uz[i - N]); return v; }
+  // The slide moves along the slope, so for tracks and wheels standing on one (`slope`) it has a downward part too; a body punching into sand makes its own hollow. Something heavy that sinks `sink` metres in stands partly on the firm ground below a thin slide.
+  drift(i, v, sink = 0, slope = false) {
+    if (!this.run[((i / N | 0) >> 4) * TN + ((i % N) >> 4)]) return v; const H = this.H, k = sink > 0 ? this.L[i] / (this.L[i] + sink) : 1, x = k * 0.5 * (this.ux[i] + this.ux[i - 1]), z = k * 0.5 * (this.uz[i] + this.uz[i - N]);
+    v.x -= x; v.z -= z; if (slope) v.y -= (x * (H[i + 1] - H[i - 1]) + z * (H[i + N] - H[i - N])) / (2 * DX); return v;
+  }
   // Slides with momentum, in the tiles where the slow creep above cannot keep up.
   flow() {
     const { run, flows, hot, L, H, F, ux, uz, ax, az, lm } = this; flows.length = 0;
@@ -201,14 +208,16 @@ export class Soil {
       const o = d ? N : 1, l = d ? 1 : N, u = d ? uz : ux; let w = (d ? az : ax)[i]; const p = d ? ax : az; if (w === 0) { u[i] = 0; continue; }
       const j = i + o, q = 0.25 * (p[i] + p[j] + p[i - l] + p[j - l]), V = Math.sqrt(w * w + q * q), s = w > 0 ? i : j, still = u[i] === 0;
       if (this.W && this.W[s] > 0.1) w *= 0.94; // water holds a slide back
-      const m = this.repose(s) * (still ? 1.28 - 0.28 * F[s] : 1) * G * DT; let r = V > m ? w * (1 - m / V) : 0; if (r < 0.006 && r > -0.006) r = 0; const cap = 1.6 * Math.sqrt(G * L[s]) + 0.2; u[i] = r > cap ? cap : r < -cap ? -cap : r;
+      const m = this.repose(s) * this.held(s) * (still ? 1.28 - 0.28 * F[s] : 1) * G * DT; let r = V > m ? w * (1 - m / V) : 0; if (r < 0.006 && r > -0.006) r = 0; const cap = 1.6 * Math.sqrt(G * L[s]) + 0.2; u[i] = r > cap ? cap : r < -cap ? -cap : r;
     } });
     each((a, b) => { for (let i = a; i < b; i++) { let o = 0; if (ux[i] > 0) o += ux[i]; if (ux[i - 1] < 0) o -= ux[i - 1]; if (uz[i] > 0) o += uz[i]; if (uz[i - N] < 0) o -= uz[i - N]; o *= k; lm[i] = o > 0.9 ? 0.9 / o : 1; } });
-    each((a, b, t) => { let fast = 0; for (let i = a; i < b; i++) for (let d = 0; d < 2; d++) {
+    const R = this.roar; let P = 0, X = 0, Z = 0, Mo = 0; // what the slide grinds away as heat, W per m2 of cell, and where, for the sound
+    each((a, b, t) => { let fast = 0; const near = R.ear ? 1 / (1 + (((t % TN + 0.5) * TILE * DX - HALF - R.ear.x) ** 2 + (((t / TN | 0) + 0.5) * TILE * DX - HALF - R.ear.z) ** 2) / 300) : 1; for (let i = a; i < b; i++) for (let d = 0; d < 2; d++) {
       const u = (d ? uz : ux)[i]; if (u === 0) continue; const j = i + (d ? N : 1), s = u > 0 ? i : j, r = u > 0 ? j : i, v = u > 0 ? u : -u, q = v * k * L[s] * lm[s]; if (q < 1e-7) continue;
-      this.mix(r, q, this.E[s], this.K[s], this.G[s], this.M[s]); L[s] -= q; H[s] -= q; L[r] += q; H[r] += q; this.slide += q; F[s] = F[r] = 1; if (v > fast) fast = v;
+      this.mix(r, q, this.E[s], this.K[s], this.G[s], this.M[s]); L[s] -= q; H[s] -= q; L[r] += q; H[r] += q; this.slide += q; const e = q * v * near; P += e; X += e * (i % N); Z += e * (i / N | 0); Mo += e * this.M[s]; F[s] = F[r] = 1; if (v > fast) fast = v;
       if (q > 1e-4) this.grass[r] = Math.max(0, this.grass[r] - q * 5); this.touch(s); this.touch(r);
     } if (fast > 0.12) run[t] = Math.max(run[t], 10); });
+    if (P > 0) { R.p += P * CELL * RHO / DT; R.x = X / P * DX - HALF; R.z = Z / P * DX - HALF; R.wet = Mo / P; }
     for (const t of flows) if (!--run[t]) rowsOf(t, (a, b) => { ux.fill(0, a, b); uz.fill(0, a, b); });
   }
   sweep() {
